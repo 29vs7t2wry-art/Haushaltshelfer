@@ -1,0 +1,78 @@
+/* Haushaltshelfer: Anbindung an Supabase (Anmeldung, gemeinsamer Speicher, Bilder).
+   Stellt dieselbe Schnittstelle bereit, die die Seite bisher in Claude genutzt hat. */
+(function(){
+  const SB_URL='https://xbxncflicnruwkugmtly.supabase.co';
+  const SB_KEY='sb_publishable_vRADLqSZXlv3OOY97LYcZA_w6WRytIn';
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  window.sb=sb;
+  const $=i=>document.getElementById(i);
+  let HH=null,resolveReady;const ready=new Promise(r=>resolveReady=r);
+  window.HH=()=>HH;
+
+  /* ---------- Speicher (wie claude.use('db')) ---------- */
+  const cache=new Map(),colL=new Map(),docL=new Map(),loading=new Map();
+  const split=p=>{const i=p.indexOf('/');return [p.slice(0,i),p.slice(i+1)]};
+  const colSnap=c=>({docs:[...(cache.get(c)||new Map())].map(([id,v])=>({id,exists:true,data:()=>v})),metadata:{fromCache:false}});
+  function emit(c){
+    (colL.get(c)||new Set()).forEach(f=>{try{f(colSnap(c))}catch(e){console.error(e)}});
+    for(const [k,set] of docL){const [dc,id]=split(k);if(dc!==c)continue;const v=(cache.get(c)||new Map()).get(id);set.forEach(f=>{try{f({exists:v!==undefined,data:()=>v})}catch(e){console.error(e)}})}
+  }
+  function load(c){
+    if(loading.has(c))return loading.get(c);
+    const p=(async()=>{const out=new Map();let from=0;for(;;){const {data,error}=await sb.from('docs').select('id,data').eq('household_id',HH).eq('collection',c).range(from,from+999);if(error)throw error;data.forEach(r=>out.set(r.id,r.data));if(data.length<1000)break;from+=1000}cache.set(c,out);emit(c)})();
+    loading.set(c,p);p.catch(()=>loading.delete(c));return p;
+  }
+  const db={
+    collection(c){return {onSnapshot(fn,err){if(!colL.has(c))colL.set(c,new Set());colL.get(c).add(fn);if(cache.has(c))fn(colSnap(c));else load(c).catch(e=>err&&err(e));return ()=>colL.get(c).delete(fn)}}},
+    doc(path){const [c,id]=split(path);return {
+      async set(data){const {error}=await sb.from('docs').upsert({household_id:HH,collection:c,id,data});if(error)throw error;const m=cache.get(c);if(m){m.set(id,data);emit(c)}},
+      async delete(){const {error}=await sb.from('docs').delete().match({household_id:HH,collection:c,id});if(error)throw error;const m=cache.get(c);if(m){m.delete(id);emit(c)}},
+      onSnapshot(fn,err){const k=c+'/'+id;if(!docL.has(k))docL.set(k,new Set());docL.get(k).add(fn);if(cache.has(c)){const v=cache.get(c).get(id);fn({exists:v!==undefined,data:()=>v})}else load(c).catch(e=>err&&err(e));return ()=>docL.get(k).delete(fn)}
+    }}
+  };
+  function live(){
+    sb.channel('docs-'+HH).on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
+      const r=(p.new&&p.new.collection)?p.new:p.old;if(!r||r.household_id!==HH||!cache.has(r.collection))return;
+      const m=cache.get(r.collection);if(p.eventType==='DELETE')m.delete(r.id);else m.set(r.id,p.new.data);emit(r.collection);
+    }).subscribe();
+  }
+
+  /* ---------- Bilder (wie claude.use('assets')) ---------- */
+  const urls=new Map(),pending=new Set();let tmr=null;
+  const assets={async upload(blob){const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');const path=HH+'/'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('images').upload(path,blob,{contentType:blob.type,upsert:false});if(error)throw error;return {id:path,url:'',sizeBytes:blob.size,contentType:blob.type}}};
+  window.imgSrc=id=>{
+    if(!id)return '';const u=urls.get(id);if(u&&u.exp>Date.now())return u.url;
+    pending.add(id);clearTimeout(tmr);tmr=setTimeout(async()=>{const ids=[...pending];pending.clear();if(!ids.length||!HH)return;
+      const {data,error}=await sb.storage.from('images').createSignedUrls(ids,3600);if(error||!data)return;
+      data.forEach(d=>{if(d.signedUrl)urls.set(d.path,{url:d.signedUrl,exp:Date.now()+50*60e3})});
+      document.dispatchEvent(new Event('hh:images'));},30);
+    return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  };
+
+  /* ---------- wie window.claude ---------- */
+  window.claude={use:async n=>{await ready;if(n==='db')return db;if(n==='assets')return assets;return null}};
+
+  /* ---------- Anmeldung und Haushalt ---------- */
+  const msg=t=>{$('authMsg').textContent=t};
+  async function afterLogin(){
+    $('authForm').hidden=true;msg('Haushalt wird geladen …');
+    try{await sb.rpc('accept_invites')}catch(e){}
+    const {data,error}=await sb.from('household_members').select('household_id,role,households(name)').order('created_at');
+    if(error){msg('Der Haushalt konnte nicht geladen werden: '+error.message);return}
+    if(!data.length){$('hhBox').hidden=false;msg('Du gehörst noch zu keinem Haushalt. Leg einen neuen an oder lass dich von jemandem einladen, der schon einen hat.');return}
+    HH=data[0].household_id;window.HH_ROLE=data[0].role;
+    $('auth').hidden=true;live();resolveReady();
+    document.dispatchEvent(new Event('hh:ready'));
+  }
+  $('authForm').addEventListener('submit',async e=>{
+    e.preventDefault();const email=$('authEmail').value.trim(),pw=$('authPw').value;const mode=e.submitter&&e.submitter.id==='authSignup'?'up':'in';
+    if(!email||pw.length<8){msg('Bitte E-Mail und ein Passwort mit mindestens 8 Zeichen eingeben.');return}
+    msg(mode==='up'?'Konto wird angelegt …':'Anmeldung läuft …');
+    if(mode==='up'){const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error){msg(error.message);return}if(!data.session){msg('Fast geschafft: Bestätige bitte den Link in der E-Mail, die Supabase dir geschickt hat. Danach meldest du dich hier an.');return}}
+    else{const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error){msg(error.message==='Invalid login credentials'?'E-Mail oder Passwort stimmt nicht.':error.message==='Email not confirmed'?'Bitte bestätige zuerst den Link in der E-Mail.':error.message);return}}
+  });
+  $('hhCreate').addEventListener('click',async()=>{const {error}=await sb.rpc('create_household',{p_name:$('hhName').value||'Haushalt'});if(error){msg(error.message);return}$('hhBox').hidden=true;afterLogin()});
+  let started=false;
+  sb.auth.onAuthStateChange((ev,session)=>{if(session&&!started){started=true;setTimeout(afterLogin,0)}if(ev==='SIGNED_OUT')location.reload()});
+  window.hhSignOut=()=>sb.auth.signOut();
+})();
