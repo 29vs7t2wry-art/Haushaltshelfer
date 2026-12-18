@@ -427,8 +427,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=17"></script>
-<script src="app-supabase.js?v=17"></script>
+<script src="app-google.js?v=18"></script>
+<script src="app-supabase.js?v=18"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -944,15 +944,18 @@ function renderCal(){
   },150);
 }
 function cvGo(n){cvAt=cvMode==='day'?addD(cvAt,n):cvMode==='week'?addD(cvAt,7*n):new Date(cvAt.getFullYear(),cvAt.getMonth()+n,1);renderCal()}
-function setCalName(){const n=new Map([['','Hauptkalender'],...calList.filter(c=>c&&c.id&&!c.primary).map(c=>[c.id,c.summary||c.id])]);calName=calIds.map(c=>n.get(c)||c).join(', ')}
+function mailName(s){s=String(s||'');if(!/^[^\s@]+@[^\s@]+$/.test(s))return s;const f=s.split('@')[0].split(/[._+-]/)[0];return f?f[0].toUpperCase()+f.slice(1):s}
+function calNm(c){const pri=(calList.find(x=>x&&x.primary)||{}).id,id=c.id||'';const look=id===''?pri:id;
+  const m=look&&members.find(x=>x.cal===look);if(m&&m.name)return m.name;if(id==='')return 'Hauptkalender';return mailName(c.summary||id)}
+function setCalName(){const n=new Map([['',calNm({id:''})],...calList.filter(c=>c&&c.id&&!c.primary).map(c=>[c.id,calNm(c)])]);calName=calIds.map(c=>n.get(c)||c).join(', ')}
 function renderCals(list){
   calList=list;
   const shown=list.filter(c=>c&&c.id&&!c.primary&&!WEEKNUM(c));
   const ids=new Set(['',...shown.map(c=>c.id)]);calIds=calIds.filter(c=>ids.has(c));
   const pri=list.find(c=>c&&c.primary)||{};
-  $('calChecks').innerHTML=[{id:'',summary:'Hauptkalender',backgroundColor:pri.backgroundColor},...shown].map(c=>`<span class="cw"><input type="color" class="cc" data-cc="${esc(c.id)}" value="${esc(calCol(c.id,c.backgroundColor))}" title="Farbe für ${esc(c.summary||c.id)}" aria-label="Farbe für ${esc(c.summary||c.id)}"><label class="it"><input type="checkbox" value="${esc(c.id)}"${calIds.includes(c.id)?' checked':''}><span>${esc(c.summary||c.id)}</span></label></span>`).join('');
+  $('calChecks').innerHTML=[{id:'',summary:'Hauptkalender',backgroundColor:pri.backgroundColor},...shown].map(c=>`<span class="cw"><input type="color" class="cc" data-cc="${esc(c.id)}" value="${esc(calCol(c.id,c.backgroundColor))}" title="Farbe für ${esc(calNm(c))}" aria-label="Farbe für ${esc(calNm(c))}"><label class="it"><input type="checkbox" value="${esc(c.id)}"${calIds.includes(c.id)?' checked':''}><span>${esc(calNm(c))}</span></label></span>`).join('');
   const ev=$('evCal').value||ls.get('evcal','');
-  $('evCal').innerHTML='<option value="">Hauptkalender</option>'+shown.filter(c=>!c.accessRole||c.accessRole==='owner'||c.accessRole==='writer').map(c=>`<option value="${esc(c.id)}">${esc(c.summary||c.id)}</option>`).join('');
+  $('evCal').innerHTML=`<option value="">${esc(calNm({id:''}))}</option>`+shown.filter(c=>!c.accessRole||c.accessRole==='owner'||c.accessRole==='writer').map(c=>`<option value="${esc(c.id)}">${esc(calNm(c))}</option>`).join('');
   $('evCal').value=ev;if($('evCal').value!==ev)$('evCal').value='';
   setCalName();srcNote();renderPeople();
 }
@@ -1125,7 +1128,7 @@ function fillWho(){
 function renderPeople(){
   const a=document.activeElement;if($('ppl').contains(a)&&a.tagName!=='BUTTON'){pplPending=true;return}
   pplPending=false;
-  const calOpts=c=>'<option value="">kein eigener Kalender</option>'+calList.filter(x=>x&&x.id&&!WEEKNUM(x)).map(x=>`<option value="${esc(x.id)}"${x.id===c?' selected':''}>${esc(x.summary||x.id)}</option>`).join('')+(c&&!calList.some(x=>x&&x.id===c)?`<option value="${esc(c)}" selected>${esc(c)}</option>`:'');
+  const calOpts=c=>'<option value="">kein eigener Kalender</option>'+calList.filter(x=>x&&x.id&&!WEEKNUM(x)).map(x=>`<option value="${esc(x.id)}"${x.id===c?' selected':''}>${esc(x.primary?'Hauptkalender ('+mailName(x.summary||x.id)+')':mailName(x.summary||x.id))}</option>`).join('')+(c&&!calList.some(x=>x&&x.id===c)?`<option value="${esc(c)}" selected>${esc(mailName(c))}</option>`:'');
   $('ppl').innerHTML=members.map(m=>{const i=esc(m.id);return `<div class="cat" data-pid="${i}">
     <h3 style="display:flex;align-items:center;gap:8px"><i class="dot" style="background:${m.c};width:24px;height:24px"></i>${esc(m.name)}</h3>
     <div class="f"><label for="pn_${i}">Name</label><input id="pn_${i}" data-pf="name" value="${esc(m.name)}" autocomplete="off"></div>
@@ -1135,7 +1138,7 @@ function renderPeople(){
     <div class="f"><label for="pd_${i}">Mag nicht (mit Komma trennen)</label><input id="pd_${i}" data-pf="dislike" value="${esc(m.dislike)}" placeholder="z. B. Pilze, Koriander" autocomplete="off"></div>
     <button type="button" class="btn ghost" data-pdel="${i}" style="margin-top:10px">Person entfernen</button></div>`}).join('');
 }
-function membersChanged(calCh){renderWho();fillWho();renderPeople();if(calLive)applyCal();else{autoPlan=auto();all()}renderTodos();if(calCh&&mcp)watchCal()}
+function membersChanged(calCh){if(calList.length)renderCals(calList);renderWho();fillWho();renderPeople();if(calLive)applyCal();else{autoPlan=auto();all()}renderTodos();if(calCh&&mcp)watchCal()}
 async function saveM(m){if(!db)return;if(!memDb){memDb=true;for(const x of members)if(x.id!==m.id)await save('members/'+x.id,x)}await save('members/'+m.id,m)}
 $('ppl').addEventListener('change',e=>{
   const el=e.target.closest('[data-pf]');if(!el)return;const card=el.closest('[data-pid]');const m=card&&members.find(x=>x.id===card.dataset.pid);if(!m)return;
