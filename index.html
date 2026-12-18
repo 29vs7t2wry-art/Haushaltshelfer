@@ -138,7 +138,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 </section>
 
 <section id="p-kalender" hidden>
-  <div class="bar"><fieldset class="calpick"><legend>Kalender anzeigen</legend><div id="calChecks"><label class="it"><input type="checkbox" value="" checked><span>Hauptkalender</span></label></div></fieldset><button class="btn" id="calApprove" type="button" hidden>Mit Google verbinden</button></div>
+  <div class="bar"><fieldset class="calpick"><legend>Kalender anzeigen</legend><div id="calChecks"><label class="it"><input type="checkbox" value="" checked><span>Hauptkalender</span></label></div></fieldset><button class="btn" id="calApprove" type="button" hidden>Mit Google verbinden</button><button class="btn ghost" id="calRelink" type="button" hidden>Google-Verbindung erneuern</button></div>
   <form class="card" id="evForm" style="margin-bottom:16px">
     <h3>Termin eintragen</h3>
     <div class="map f" style="margin:0">
@@ -368,8 +368,8 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=6"></script>
-<script src="app-supabase.js?v=6"></script>
+<script src="app-google.js?v=7"></script>
+<script src="app-supabase.js?v=7"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -806,6 +806,10 @@ function watchCal(){
 }
 $('calChecks').addEventListener('change',()=>{calIds=[...$('calChecks').querySelectorAll('input:checked')].map(x=>x.value);ls.set('cals',calIds);setCalName();srcNote();watchCal()});
 $('evCal').addEventListener('change',()=>ls.set('evcal',$('evCal').value));
+$('calRelink').addEventListener('click',async()=>{if(!mcp||!mcp.connect)return;const b=$('calRelink');b.disabled=true;
+  try{const st=await mcp.connect();$('calMsg').textContent=st?'Google ist verbunden. Der Zugang ist gespeichert, andere Geräte brauchen kein neues Verbinden.':'Google ist verbunden, aber Google hat keinen Dauerzugang erteilt. Entferne die App unter myaccount.google.com/permissions und verbinde dann erneut.';watchCal()}
+  catch(e){$('calMsg').textContent=e&&e.code==='not_configured'?'Das Google-Secret fehlt noch in Supabase (Edge Functions → Secrets, Name GOOGLE_CLIENT_SECRET).':'Die Verbindung mit Google hat nicht geklappt'+(e&&e.message&&e.message!==e.code?': '+e.message:'.')}
+  b.disabled=false});
 $('calApprove').addEventListener('click',async()=>{if(!mcp||!calInput)return;$('calApprove').disabled=true;try{await mcp.callTool(GC,'list_calendars',{});watchCal()}catch(e){calErr(e)}$('calApprove').disabled=false});
 renderCal();srcNote();
 
@@ -983,6 +987,7 @@ renderWeeks();$('weeks').hidden=$('weekLabel').hidden=!['woche','kalender','eink
 (async()=>{
   try{mcp=await window.claude?.use?.('mcp')}catch(e){mcp=null}
   if(!mcp){$('calMsg').textContent='Die Verbindung zum Google Kalender wird noch eingerichtet. Bis dahin nutzt der Essensplan Beispieltermine.';return}
+  $('calRelink').hidden=!mcp.connect;
   calsUnsub=mcp.watchTool(GC,'list_calendars',{},ev=>{if(ev.type==='data'){const p=pl(ev.result.payload);renderCals(p&&Array.isArray(p.calendars)?p.calendars:[])}},{cache:{staleTime:3600000,gcTime:86400000}});
   watchCal();
 })();

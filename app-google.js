@@ -39,7 +39,8 @@
       callback:async r=>{const w=waiting;waiting=null;if(!w)return;
         if(!r||!r.code){w.rej(err('approval_required',r&&r.error));return}
         try{const x=await window.hhFn('google-token',{action:'exchange',code:r.code});
-          if(x.status!==200||!x.body.access_token){w.rej(err('approval_required','Google-Anmeldung fehlgeschlagen'));return}
+          if(x.status===503){w.rej(err('not_configured','Das Google-Secret fehlt noch in Supabase.'));return}
+          if(x.status!==200||!x.body.access_token){w.rej(err('approval_required','Google-Anmeldung fehlgeschlagen'+(x.body&&x.body.detail?' ('+x.body.detail+')':'')));return}
           save(x.body);if(!x.body.stored)console.warn('Google hat keinen Dauerzugang erteilt.');window.hhGoogleStored=!!x.body.stored;w.res();setTimeout(refreshAll,0)}
         catch(e){w.rej(err('server_unavailable'))}},
       error_callback:e=>{const w=waiting;waiting=null;if(w)w.rej(err('approval_required',e&&e.type))}});
@@ -120,6 +121,8 @@
       if(mode!=='token'&&lastOk!==false)return silent().then(ok=>ok?run(tool,input):login().then(()=>run(tool,input)));
       return login().then(()=>run(tool,input));
     },
+    // Google-Fenster bewusst öffnen (aus einem Klick), um den Dauerzugang neu zu speichern.
+    connect(){mode='code';return login().then(()=>!!window.hhGoogleStored)},
     async invalidate(server,tool){watchers.forEach(w=>{if(!tool||w.tool===tool)fire(w)})},
     signOut(){tok=null;try{localStorage.removeItem(KEY)}catch(e){}refreshAll()}
   };
