@@ -217,7 +217,7 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
     <input id="addText" placeholder="Etwas hinzufügen, z. B. Spülmittel" aria-label="Eintrag hinzufügen" autocomplete="off">
     <button class="btn" type="submit">Hinzufügen</button>
   </form>
-  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button></div>
+  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button><button class="btn ghost" id="clearAll" type="button">Alle löschen</button></div>
   <div class="cats" id="cats"></div>
   <p class="note">Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.</p>
 </section>
@@ -426,8 +426,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=10"></script>
-<script src="app-supabase.js?v=10"></script>
+<script src="app-google.js?v=11"></script>
+<script src="app-supabase.js?v=11"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -784,6 +784,13 @@ $('aiPlan').addEventListener('click',aiPlan);
 $('cats').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();const id=b.dataset.del;items=items.filter(x=>x.id!==id);renderShop();del('items/'+id)});
 $('cats').addEventListener('change',e=>{const c=e.target.closest('input[data-k]');if(!c)return;checks[c.dataset.k]=c.checked;renderShop();save('checks/'+c.dataset.k,{k:c.dataset.k,done:c.checked})});
 $('clearDone').addEventListener('click',()=>{hideDone=!hideDone;renderShop()});
+let clrArm=false;
+$('clearAll').addEventListener('click',()=>{const b=$('clearAll');
+  if(!clrArm){clrArm=true;b.textContent='Wirklich alle löschen?';setTimeout(()=>{if(clrArm){clrArm=false;b.textContent='Alle löschen'}},4000);return}
+  clrArm=false;b.textContent='Alle löschen';
+  const man=items.slice();items=[];man.forEach(x=>del('items/'+x.id));
+  for(const x of shopList()){if(!checks[x.k]){checks[x.k]=true;save('checks/'+x.k,{k:x.k,done:true})}}
+  hideDone=true;renderShop()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};items.push(o);$('addText').value='';renderShop();save('items/'+id,o)});
 
 $('todoForm').addEventListener('submit',e=>{e.preventDefault();const t=$('todoText').value.trim();if(!t)return;const o={id:uid(),t,list:$('todoList').value,who:$('todoWho').value,due:$('todoDue').value,done:false,ts:Date.now()};todos.push(o);$('todoText').value='';$('todoDue').value='';renderTodos();save('todos/'+o.id,o)});
