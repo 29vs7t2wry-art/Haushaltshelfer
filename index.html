@@ -129,7 +129,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .pk button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
 .weeks[hidden]{display:none}
 .calpick{border:0;padding:0;margin:0;min-width:0}.calpick legend{font-size:14px;color:var(--mut);margin-bottom:2px;padding:0}
-#calChecks{display:flex;flex-wrap:wrap;gap:0 18px}#calChecks .it{border:0}
+#calChecks{display:flex;flex-wrap:wrap;gap:0 18px}#calChecks .it{border:0}#calChecks .cw{display:inline-flex;align-items:center;gap:6px}#calChecks .cc{width:26px;height:26px;padding:0;border:1px solid var(--line,#ccc);border-radius:50%;background:none;cursor:pointer;overflow:hidden}#calChecks .cc::-webkit-color-swatch-wrapper{padding:0}#calChecks .cc::-webkit-color-swatch{border:0;border-radius:50%}#calChecks .cc::-moz-color-swatch{border:0;border-radius:50%}
 .prefs{border:0;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;gap:0 14px}
 .prefs legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
 .prefs label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;cursor:pointer}
@@ -427,8 +427,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=16"></script>
-<script src="app-supabase.js?v=16"></script>
+<script src="app-google.js?v=17"></script>
+<script src="app-supabase.js?v=17"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -848,6 +848,7 @@ renderRecs();all();renderTodos();renderBudget(true);renderContracts();renderStro
 (async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}if(sample){$('aiPlan').hidden=false;$('aiModel').hidden=false;const mv=ls.get('aimodel','claude-opus-5-5');$('aiModel').value=mv;if($('aiModel').value!==mv)$('aiModel').value='claude-opus-5-5';$('aiModel').addEventListener('change',()=>ls.set('aimodel',$('aiModel').value))}})();
 
 /* ---------- Kalender (Google) ---------- */
+let calColors={};const calCol=(id,g)=>calColors[id]||(/^#[0-9a-f]{6}$/i.test(g||'')?g:'#4a7c6f');
 let mcp=null,calUnsub=null,calsUnsub=null,calName='',calAt=0,calInput=null,calMain=[],calList=[],pUnsubs=[],pEvents={};
 let calIds=ls.get('cals',null);if(!Array.isArray(calIds))calIds=[ls.get('cal','')||''];
 const WEEKNUM=c=>/#weeknum@/i.test(c.id)||/^(kalenderwochen|week numbers)$/i.test(String(c.summary||'').trim());
@@ -895,6 +896,7 @@ function cvLabel(){
   return cvAt.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
 }
 function cvColor(ev,cal){
+  const pri=(calList.find(x=>x&&x.primary)||{}).id,k=cal===pri?'':(cal||'');if(calColors[k])return calColors[k];
   const m=members.find(x=>x.cal&&(x.cal===cal||(!cal&&ev.organizer&&ev.organizer.email===x.cal)));
   if(m)return m.c;const c=calList.find(x=>x&&(x.id===cal||(!cal&&x.primary)));return (c&&c.backgroundColor)||'var(--pri)';
 }
@@ -947,7 +949,8 @@ function renderCals(list){
   calList=list;
   const shown=list.filter(c=>c&&c.id&&!c.primary&&!WEEKNUM(c));
   const ids=new Set(['',...shown.map(c=>c.id)]);calIds=calIds.filter(c=>ids.has(c));
-  $('calChecks').innerHTML=[{id:'',summary:'Hauptkalender'},...shown].map(c=>`<label class="it"><input type="checkbox" value="${esc(c.id)}"${calIds.includes(c.id)?' checked':''}><span>${esc(c.summary||c.id)}</span></label>`).join('');
+  const pri=list.find(c=>c&&c.primary)||{};
+  $('calChecks').innerHTML=[{id:'',summary:'Hauptkalender',backgroundColor:pri.backgroundColor},...shown].map(c=>`<span class="cw"><input type="color" class="cc" data-cc="${esc(c.id)}" value="${esc(calCol(c.id,c.backgroundColor))}" title="Farbe für ${esc(c.summary||c.id)}" aria-label="Farbe für ${esc(c.summary||c.id)}"><label class="it"><input type="checkbox" value="${esc(c.id)}"${calIds.includes(c.id)?' checked':''}><span>${esc(c.summary||c.id)}</span></label></span>`).join('');
   const ev=$('evCal').value||ls.get('evcal','');
   $('evCal').innerHTML='<option value="">Hauptkalender</option>'+shown.filter(c=>!c.accessRole||c.accessRole==='owner'||c.accessRole==='writer').map(c=>`<option value="${esc(c.id)}">${esc(c.summary||c.id)}</option>`).join('');
   $('evCal').value=ev;if($('evCal').value!==ev)$('evCal').value='';
@@ -977,7 +980,7 @@ function watchCal(){
     },{cache:{staleTime:300000,gcTime:86400000},refetchInterval:600000}));
   }
 }
-$('calChecks').addEventListener('change',()=>{calIds=[...$('calChecks').querySelectorAll('input:checked')].map(x=>x.value);ls.set('cals',calIds);setCalName();srcNote();watchCal()});
+$('calChecks').addEventListener('change',e=>{const cc=e.target.closest('input[data-cc]');if(cc){const id=cc.dataset.cc;calColors[id]=cc.value;save('calcolors/'+(id.replace(/[^A-Za-z0-9]/g,'_')||'main'),{cal:id,c:cc.value});renderCal();return}calIds=[...$('calChecks').querySelectorAll('input:checked')].map(x=>x.value);ls.set('cals',calIds);setCalName();srcNote();watchCal()});
 $('evCal').addEventListener('change',()=>ls.set('evcal',$('evCal').value));
 document.querySelectorAll('[data-cvmode]').forEach(b=>b.addEventListener('click',()=>{cvMode=b.dataset.cvmode;ls.set('cvmode',cvMode);renderCal()}));
 $('cvPrev').addEventListener('click',()=>cvGo(-1));$('cvNext').addEventListener('click',()=>cvGo(1));
@@ -1206,6 +1209,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('todos').onSnapshot(s=>{todos=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id);renderTodos()},()=>{});
   db.collection('contracts').onSnapshot(s=>{contracts=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderContracts()},()=>{});
+  db.collection('calcolors').onSnapshot(s=>{calColors={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v.cal==='string'&&/^#[0-9a-f]{6}$/i.test(v.c||''))calColors[v.cal]=v.c});if(calList.length)renderCals(calList);renderCal()},()=>{});
   db.collection('members').onSnapshot(s=>{const arr=s.docs.map(d=>d.data()).filter(v=>v&&v.id).map(cleanM).filter(v=>v.id).sort((a,b)=>a.ts-b.ts);if(arr.length){memDb=true;const k0=members.map(m=>m.cal).join('|');members=arr;membersChanged(k0!==members.map(m=>m.cal).join('|'))}},()=>{});
   db.collection('recipes').onSnapshot(s=>{RD={};s.docs.forEach(d=>{const v=d.data();if(v&&v.id&&Array.isArray(v.z))RD[v.id]={...v,tags:Array.isArray(v.tags)?v.tags:[]}});const arr=Object.values(RD).sort((a,b)=>a.n.localeCompare(b.n,'de'));setRecipes(arr.length?arr:SAMPLE_R)},()=>{});
 })();
