@@ -48,6 +48,22 @@ header p{margin:4px 0 0;color:#f0d9e8}
 .who{display:flex;gap:8px;flex-wrap:wrap}
 .who span{display:inline-flex;align-items:center;gap:6px;background:#ffffff1f;border-radius:99px;padding:4px 12px 4px 6px;font-size:14px}
 .dot{width:20px;height:20px;border-radius:50%;display:inline-block;flex:none}
+.cvbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--ink);padding:0 14px;min-height:44px;font:inherit;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+.cvnav{display:flex;gap:6px;align-items:center}
+.cvnav .ib{font-size:22px;line-height:1}
+.cvl{font-size:18px;margin:4px 0 10px}
+.dl{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:8px;width:100%}
+.cv-month{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important}
+.cv-month .wd{font-size:12px;color:var(--mut);text-align:center;font-weight:600}
+.md{display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;min-height:84px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;cursor:pointer;min-width:0;overflow:hidden}
+.md.out{opacity:.45}.md.today{border:2px solid var(--acc)}
+.md b{font-size:13px}
+.chip{display:block;font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c);padding-left:3px}
+.more{font-size:11px;color:var(--mut)}
+.cv-day{grid-template-columns:1fr!important}
 nav{display:flex;gap:4px;margin-top:18px;width:100%;overflow-x:auto;scrollbar-width:none}
 nav button{flex:none;background:none;border:0;color:#f0d9e8;padding:12px 16px;min-height:44px;border-radius:12px 12px 0 0;font-weight:600;cursor:pointer}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
@@ -140,6 +156,12 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 <section id="p-kalender" hidden>
   <div class="bar"><fieldset class="calpick"><legend>Kalender anzeigen</legend><div id="calChecks"><label class="it"><input type="checkbox" value="" checked><span>Hauptkalender</span></label></div></fieldset><button class="btn" id="calApprove" type="button" hidden>Mit Google verbinden</button><button class="btn ghost" id="calRelink" type="button" hidden>Google-Verbindung erneuern</button></div>
   <p class="none" id="calMsg" role="status" style="margin:0 0 12px">Verbindung zum Kalender wird hergestellt …</p>
+  <div class="cvbar">
+    <div class="seg" role="group" aria-label="Ansicht"><button type="button" data-cvmode="day">Tag</button><button type="button" data-cvmode="week">Woche</button><button type="button" data-cvmode="month">Monat</button></div>
+    <div class="cvnav"><button type="button" class="ib" id="cvPrev" aria-label="Zurück">‹</button><button type="button" class="btn ghost" id="cvToday">Heute</button><button type="button" class="ib" id="cvNext" aria-label="Weiter">›</button></div>
+    <div class="f" style="margin:0"><label for="cvJump">Monat wählen</label><input type="month" id="cvJump" min="2000-01" max="2100-12"></div>
+  </div>
+  <h3 id="cvLabel" class="cvl"></h3>
   <div class="days" id="calDays"></div>
   <form class="card" id="evForm" style="margin-top:16px">
     <h3>Termin eintragen</h3>
@@ -402,8 +424,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=8"></script>
-<script src="app-supabase.js?v=8"></script>
+<script src="app-google.js?v=9"></script>
+<script src="app-supabase.js?v=9"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -683,7 +705,7 @@ function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
 const tabs=['woche','kalender','einkauf','todo','budget','vertraege','rezepte','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});$('weeks').hidden=$('weekLabel').hidden=!['woche','kalender','einkauf'].includes(t)};
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
@@ -813,10 +835,69 @@ function applyCal(){
   const m=$('calMsg');if(!merged.length)m.textContent='In dieser Woche stehen keine Termine in den gewählten Kalendern.';else if(/keine Termine/.test(m.textContent))m.textContent='';
 }
 function dropCal(){if(!calLive)return;calLive=false;EV=SAMPLE_EV;autoPlan=auto();all();renderCal();srcNote()}
-function renderCal(){
-  if(!calLive){$('calDays').innerHTML='';return}
-  $('calDays').innerHTML=days.map((d,i)=>{const evs=EV[i]||[];return `<article class="day${iso(d)===todayIso?' today':''}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs.length?evs.map(e=>{const m=members.find(x=>x.id===e.p);return `<div class="ev"><i class="dot" style="background:${m?m.c:e.typ==='gaeste'?'var(--acc)':'var(--mut)'}"></i><div>${esc(e.t)}${e.typ==='weg'?` <span class="tag">${esc(m.name)} isst nicht mit</span>`:e.typ==='spaet'?` <span class="tag soft">${esc(m.name)} kommt spät</span>`:e.typ==='gaeste'?` <span class="tag">+${e.n} Gäste</span>`:e.unk?' <em>(Person nicht erkannt)</em>':''}</div></div>`}).join(''):'<p class="none">Keine Termine</p>'}</article>`}).join('');
+/* ---------- Kalenderansicht: Tag, Woche, Monat ---------- */
+let cvMode=ls.get('cvmode','week'),cvAt=new Date(now.getFullYear(),now.getMonth(),now.getDate()),cvSeq=0,cvTimer=null;
+const cvCache=new Map();
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const monOf=d=>addD(d,-((d.getDay()+6)%7));
+function cvRange(){
+  if(cvMode==='day')return [cvAt,addD(cvAt,1)];
+  if(cvMode==='week'){const a=monOf(cvAt);return [a,addD(a,7)]}
+  const f=new Date(cvAt.getFullYear(),cvAt.getMonth(),1),a=monOf(f),l=new Date(cvAt.getFullYear(),cvAt.getMonth()+1,0);return [a,addD(monOf(l),7)];
 }
+function cvLabel(){
+  if(cvMode==='day')return cvAt.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if(cvMode==='week'){const a=monOf(cvAt),b=addD(a,6);return 'KW '+kw(a)+' · '+fmt(a)+' bis '+fmt(b)+' '+b.getFullYear()}
+  return cvAt.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+}
+function cvColor(ev,cal){
+  const m=members.find(x=>x.cal&&(x.cal===cal||(!cal&&ev.organizer&&ev.organizer.email===x.cal)));
+  if(m)return m.c;const c=calList.find(x=>x&&(x.id===cal||(!cal&&x.primary)));return (c&&c.backgroundColor)||'var(--pri)';
+}
+function cvItems(raw){
+  const out=[],seen=new Set();
+  for(const [cal,arr] of raw)for(const e of arr||[]){
+    if(!e||e.status==='cancelled'||(e.id&&seen.has(e.id)))continue;if(e.id)seen.add(e.id);
+    const s=e.start||{},en=e.end||{};let a,b,all=false;
+    if(s.dateTime){a=new Date(s.dateTime);b=en.dateTime?new Date(en.dateTime):new Date(+a+36e5)}
+    else if(s.date){a=pdate(s.date);b=en.date?pdate(en.date):addD(a,1);all=true}else continue;
+    if(isNaN(a)||isNaN(b))continue;
+    out.push({a,b,all,t:String(e.summary||'(ohne Titel)'),c:cvColor(e,cal),time:all?'':a.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})});
+  }
+  return out.sort((x,y)=>(y.all-x.all)||(x.a-y.a));
+}
+const onDay=(it,d)=>it.a<addD(d,1)&&it.b>d;
+const evHtml=it=>`<div class="ev"><i class="dot" style="background:${esc(it.c)}"></i><div>${it.time?`<b>${esc(it.time)}</b> `:''}${esc(it.t)}</div></div>`;
+function cvDraw(items){
+  const [a,b]=cvRange(),box=$('calDays'),tI=todayIso;
+  box.className='days cv cv-'+cvMode;
+  if(cvMode==='day'){const l=items.filter(x=>onDay(x,cvAt));box.innerHTML=`<article class="day${iso(cvAt)===tI?' today':''}">${l.length?l.map(evHtml).join(''):'<p class="none">Keine Termine</p>'}</article>`;return}
+  if(cvMode==='week'){let h='';for(let d=a;d<b;d=addD(d,1)){const l=items.filter(x=>onDay(x,d));h+=`<article class="day${iso(d)===tI?' today':''}"><h3><button type="button" class="dl" data-cvday="${iso(d)}">${DN[(d.getDay()+6)%7]} <small>${fmt(d)}</small></button></h3>${l.length?l.map(evHtml).join(''):'<p class="none">Keine Termine</p>'}</article>`}box.innerHTML=h;return}
+  let h=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<span class="wd">${x}</span>`).join('');
+  for(let d=a;d<b;d=addD(d,1)){const l=items.filter(x=>onDay(x,d)),out=d.getMonth()!==cvAt.getMonth();
+    h+=`<button type="button" class="md${out?' out':''}${iso(d)===tI?' today':''}" data-cvday="${iso(d)}" aria-label="${esc(d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}${l.length?', '+l.length+' Termine':''}"><b>${d.getDate()}</b>${l.slice(0,3).map(x=>`<span class="chip" style="--c:${esc(x.c)}" title="${esc((x.time?x.time+' ':'')+x.t)}">${esc(x.t)}</span>`).join('')}${l.length>3?`<span class="more">+${l.length-3}</span>`:''}</button>`}
+  box.innerHTML=h;
+}
+function renderCal(){
+  $('cvLabel').textContent=cvLabel();
+  document.querySelectorAll('[data-cvmode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.cvmode===cvMode)));
+  $('cvJump').value=cvAt.getFullYear()+'-'+String(cvAt.getMonth()+1).padStart(2,'0');
+  const [a,b]=cvRange();
+  if(!mcp||!calLive){cvDraw([]);return}
+  const cals=[...new Set([...calIds,...members.map(m=>m.cal).filter(Boolean)])];
+  const key=c=>c+'|'+iso(a)+'|'+iso(b);
+  const fresh=cals.every(c=>{const v=cvCache.get(key(c));return v&&Date.now()-v.at<300000});
+  const draw=()=>cvDraw(cvItems(cals.map(c=>[c,(cvCache.get(key(c))||{}).ev||[]])));
+  draw();if(fresh)return;
+  clearTimeout(cvTimer);const seq=++cvSeq;
+  cvTimer=setTimeout(async()=>{
+    const q=mcp.query||mcp.callTool;
+    await Promise.all(cals.map(async c=>{const inp={startTime:iso(a)+'T00:00:00',endTime:iso(b)+'T00:00:00',orderBy:'startTime',pageSize:2500};if(c)inp.calendarId=c;
+      try{const r=await q.call(mcp,GC,'list_events',inp);const p=pl(r&&r.payload);cvCache.set(key(c),{at:Date.now(),ev:p&&Array.isArray(p.events)?p.events:[]})}catch(e){}}));
+    if(seq===cvSeq)draw();
+  },150);
+}
+function cvGo(n){cvAt=cvMode==='day'?addD(cvAt,n):cvMode==='week'?addD(cvAt,7*n):new Date(cvAt.getFullYear(),cvAt.getMonth()+n,1);renderCal()}
 function setCalName(){const n=new Map([['','Hauptkalender'],...calList.filter(c=>c&&c.id&&!c.primary).map(c=>[c.id,c.summary||c.id])]);calName=calIds.map(c=>n.get(c)||c).join(', ')}
 function renderCals(list){
   calList=list;
@@ -851,6 +932,11 @@ function watchCal(){
 }
 $('calChecks').addEventListener('change',()=>{calIds=[...$('calChecks').querySelectorAll('input:checked')].map(x=>x.value);ls.set('cals',calIds);setCalName();srcNote();watchCal()});
 $('evCal').addEventListener('change',()=>ls.set('evcal',$('evCal').value));
+document.querySelectorAll('[data-cvmode]').forEach(b=>b.addEventListener('click',()=>{cvMode=b.dataset.cvmode;ls.set('cvmode',cvMode);renderCal()}));
+$('cvPrev').addEventListener('click',()=>cvGo(-1));$('cvNext').addEventListener('click',()=>cvGo(1));
+$('cvToday').addEventListener('click',()=>{cvAt=new Date(now.getFullYear(),now.getMonth(),now.getDate());renderCal()});
+$('cvJump').addEventListener('change',()=>{const v=$('cvJump').value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);cvAt=new Date(y,m-1,1);if(cvMode==='day')cvMode='month';renderCal()});
+$('calDays').addEventListener('click',e=>{const b=e.target.closest('[data-cvday]');if(!b)return;cvAt=pdate(b.dataset.cvday);cvMode='day';renderCal()});
 $('calRelink').addEventListener('click',async()=>{if(!mcp||!mcp.connect)return;const b=$('calRelink');b.disabled=true;
   try{const st=await mcp.connect();$('calMsg').textContent=st?'Google ist verbunden. Der Zugang ist gespeichert, andere Geräte brauchen kein neues Verbinden.':'Google ist verbunden, aber Google hat keinen Dauerzugang erteilt. Entferne die App unter myaccount.google.com/permissions und verbinde dann erneut.';watchCal()}
   catch(e){$('calMsg').textContent=e&&e.code==='not_configured'?'Das Google-Secret fehlt noch in Supabase (Edge Functions → Secrets, Name GOOGLE_CLIENT_SECRET).':'Die Verbindung mit Google hat nicht geklappt'+(e&&e.message&&e.message!==e.code?': '+e.message:'.')}
@@ -906,11 +992,11 @@ $('evForm').addEventListener('submit',async e=>{
       msg.textContent='„'+summary+'“ ist im Google Kalender eingetragen'+(rep?' (als Serie)':'')+'.';
     }
     $('evTitle').value='';
-    try{await mcp.invalidate(GC,'list_events')}catch(x){}
+    try{cvCache.clear();renderCal();await mcp.invalidate(GC,'list_events')}catch(x){}
   }catch(err){
     const c=err&&err.code;
     msg.textContent=c==='tool_error'?'Google Kalender hat den Termin nicht angenommen: '+(err.message||'ohne Angabe von Gründen'):(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Unklar, ob der Termin angelegt wurde. Schau bitte im Kalender nach, bevor du es nochmal versuchst.':(c==='approval_required'?'Bitte zuerst mit Google verbinden (Knopf oben im Reiter Kalender) und dann erneut speichern.':(CALM[c]||'Das hat nicht geklappt.'));
-    if(done>=0){msg.textContent='Eingetragen: '+done+' von '+total+' Tagen. '+msg.textContent;try{await mcp.invalidate(GC,'list_events')}catch(x){}}
+    if(done>=0){msg.textContent='Eingetragen: '+done+' von '+total+' Tagen. '+msg.textContent;try{cvCache.clear();renderCal();await mcp.invalidate(GC,'list_events')}catch(x){}}
   }
   $('evSave').disabled=false;
 });
@@ -1041,7 +1127,7 @@ function setWeek(w){
   renderWeeks();if(calLive)EV={};autoPlan=auto();$('aiMsg').textContent='';all();renderCal();if(mcp)watchCal();
 }
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(b&&+b.dataset.wk!==wk)setWeek(+b.dataset.wk)});
-renderWeeks();$('weeks').hidden=$('weekLabel').hidden=!['woche','kalender','einkauf'].includes(tabs.find(x=>$('t-'+x).getAttribute('aria-selected')==='true'));
+renderWeeks();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(tabs.find(x=>$('t-'+x).getAttribute('aria-selected')==='true'));
 (async()=>{
   try{mcp=await window.claude?.use?.('mcp')}catch(e){mcp=null}
   if(!mcp){$('calMsg').textContent='Die Verbindung zum Google Kalender wird noch eingerichtet. Bis dahin nutzt der Essensplan Beispieltermine.';return}

@@ -78,7 +78,7 @@
   const tools={
     async list_calendars(){
       const out=[];let pt='';
-      do{const j=await api('/users/me/calendarList?maxResults=250'+(pt?'&pageToken='+encodeURIComponent(pt):''));(j.items||[]).forEach(c=>out.push({id:c.id,summary:c.summaryOverride||c.summary||c.id,primary:!!c.primary,accessRole:c.accessRole}));pt=j.nextPageToken||''}while(pt);
+      do{const j=await api('/users/me/calendarList?maxResults=250'+(pt?'&pageToken='+encodeURIComponent(pt):''));(j.items||[]).forEach(c=>out.push({id:c.id,summary:c.summaryOverride||c.summary||c.id,primary:!!c.primary,accessRole:c.accessRole,backgroundColor:c.backgroundColor||''}));pt=j.nextPageToken||''}while(pt);
       return {calendars:out};
     },
     async list_events(i){
@@ -122,6 +122,8 @@
       return login().then(()=>run(tool,input));
     },
     // Google-Fenster bewusst öffnen (aus einem Klick), um den Dauerzugang neu zu speichern.
+    // Abfrage ohne Google-Fenster (für Ansichten, die nicht aus einem Klick kommen).
+    query(server,tool,input){return run(tool,input)},
     connect(){mode='code';return login().then(()=>!!window.hhGoogleStored)},
     async invalidate(server,tool){watchers.forEach(w=>{if(!tool||w.tool===tool)fire(w)})},
     signOut(){tok=null;try{localStorage.removeItem(KEY)}catch(e){}refreshAll()}
