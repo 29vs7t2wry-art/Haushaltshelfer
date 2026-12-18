@@ -50,8 +50,18 @@
     return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   };
 
+  /* ---------- Claude über Supabase (Edge Function claude-plan) ---------- */
+  const ce=(code,message,extra)=>Object.assign(new Error(message||code),{code},extra||{});
+  const claudeSample={async json(prompt){
+    let r;try{r=await window.hhFn('claude-plan',{prompt})}catch(e){throw ce('server_unavailable')}
+    if(r.status!==200){const c=r.body&&r.body.error;throw ce(c==='rate_limited'?'rate_limited':c||'server_error',(r.body&&r.body.detail)||'',{status:r.status})}
+    const t=String(r.body.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
+    let o;try{o=JSON.parse(a>=0&&b>a?t.slice(a,b+1):t)}catch(e){throw ce('bad_output')}
+    if(o&&typeof o==='object')Object.defineProperty(o,'_kosten',{value:{usd:r.body.cost_usd,inTok:r.body.input_tokens,outTok:r.body.output_tokens,model:r.body.model},enumerable:false});
+    return o}};
+
   /* ---------- wie window.claude ---------- */
-  window.claude={use:async n=>{await ready;if(n==='db')return db;if(n==='assets')return assets;if(n==='mcp')return window.hhGoogle||null;return null}};
+  window.claude={use:async n=>{await ready;if(n==='db')return db;if(n==='assets')return assets;if(n==='mcp')return window.hhGoogle||null;if(n==='sample')return claudeSample;return null}};
 
   /* ---------- Anmeldung und Haushalt ---------- */
   const msg=t=>{$('authMsg').textContent=t};

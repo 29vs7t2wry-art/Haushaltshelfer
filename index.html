@@ -426,8 +426,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=11"></script>
-<script src="app-supabase.js?v=11"></script>
+<script src="app-google.js?v=12"></script>
+<script src="app-supabase.js?v=12"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -772,11 +772,14 @@ Antwortformat:
     }
     if(res&&typeof res.profil==='string'&&res.profil.trim()){profile=res.profil.trim().slice(0,800);renderProfile();if(db)save('profile/main',{text:profile,ts:Date.now()});else ls.set('profile',profile)}
     all();
-    msg.textContent=n?'Claude hat '+n+(n===1?' Tag':' Tage')+' geplant. Die Einkaufsliste ist angepasst.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.';
+    const k=res&&res._kosten;
+    msg.textContent=(n?'Claude hat '+n+(n===1?' Tag':' Tage')+' geplant. Die Einkaufsliste ist angepasst.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.')+(k&&k.usd!=null?' Kosten dieser Anfrage: ca. '+(k.usd*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' US-Cent ('+k.inTok+' Tokens Eingabe, '+k.outTok+' Tokens Antwort).':'');
   }catch(e){
     if(e&&e.code==='not_granted'){btn.hidden=true;msg.textContent='Claude darf auf dieser Seite gerade nicht gefragt werden.'}
     else if(e&&e.code==='rate_limited')msg.textContent='Claude ist gerade ausgelastet. Versuch es in ein paar Minuten nochmal.';
-    else msg.textContent='Das hat nicht geklappt. Die bisherigen Vorschläge bleiben.';
+    else if(e&&e.code==='not_configured')msg.textContent='Claude ist noch nicht eingerichtet: Der API-Schlüssel fehlt in Supabase.';
+    else if(e&&e.code==='bad_key')msg.textContent='Der API-Schlüssel wurde von Anthropic abgelehnt. Bitte prüfe ihn in Supabase.';
+    else msg.textContent='Das hat nicht geklappt. Die bisherigen Vorschläge bleiben.'+(e&&e.message&&e.message!==e.code?' ('+e.message+')':'');
   }
   btn.disabled=false;btn.textContent='Plan mit Claude erstellen';
 }
