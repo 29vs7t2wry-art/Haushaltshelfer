@@ -21,6 +21,30 @@
   }
   gis().catch(()=>{}); // vorladen, damit der Klick sofort das Google-Fenster öffnen kann
 
+  // Dauerzugang über Supabase (Edge Function google-token). mode: 'code' = Server hält den Zugang, 'token' = nur Browser.
+  let mode=null,refreshing=null,lastOk=null;
+  const save=r=>{tok={access_token:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem(KEY,JSON.stringify(tok))}catch(e){}};
+  async function silent(){
+    if(!window.hhFn)return false;
+    if(!refreshing)refreshing=(async()=>{try{const r=await window.hhFn('google-token',{action:'refresh'});
+      if(r.status===503){mode='token';return false}
+      mode='code';if(r.status===200&&r.body.access_token){save(r.body);lastOk=true;return true}lastOk=false;return false}
+      catch(e){return false}finally{setTimeout(()=>{refreshing=null},0)}})();
+    return refreshing;
+  }
+  let codeClient=null;
+  function getCodeClient(){
+    if(codeClient)return codeClient;
+    codeClient=google.accounts.oauth2.initCodeClient({client_id:CLIENT_ID,scope:SCOPES,ux_mode:'popup',select_account:true,
+      callback:async r=>{const w=waiting;waiting=null;if(!w)return;
+        if(!r||!r.code){w.rej(err('approval_required',r&&r.error));return}
+        try{const x=await window.hhFn('google-token',{action:'exchange',code:r.code});
+          if(x.status!==200||!x.body.access_token){w.rej(err('approval_required','Google-Anmeldung fehlgeschlagen'));return}
+          save(x.body);if(!x.body.stored)console.warn('Google hat keinen Dauerzugang erteilt.');window.hhGoogleStored=!!x.body.stored;w.res();setTimeout(refreshAll,0)}
+        catch(e){w.rej(err('server_unavailable'))}},
+      error_callback:e=>{const w=waiting;waiting=null;if(w)w.rej(err('approval_required',e&&e.type))}});
+    return codeClient;
+  }
   let client=null,waiting=null;
   function getClient(){
     if(client)return client;
@@ -34,15 +58,15 @@
   // Muss direkt aus einem Klick heraus aufgerufen werden (Pop-up).
   function login(){
     if(!window.google?.accounts?.oauth2)return gis().then(()=>{throw err('approval_required','Bitte noch einmal tippen.')});
-    return new Promise((res,rej)=>{waiting={res,rej};getClient().requestAccessToken({prompt:tok?'':'consent'})});
+    return new Promise((res,rej)=>{waiting={res,rej};if(mode==='token')getClient().requestAccessToken({prompt:tok?'':'consent'});else getCodeClient().requestCode()});
   }
 
-  async function api(path,opt={}){
-    if(!valid())throw err('approval_required');
+  async function api(path,opt={},retry=false){
+    if(!valid()&&!(await silent()))throw err('approval_required');
     let r;
     try{r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+tok.access_token,'Content-Type':'application/json',...(opt.headers||{})}})}
     catch(e){throw err('server_unavailable','Google Kalender ist nicht erreichbar.')}
-    if(r.status===401){tok=null;try{localStorage.removeItem(KEY)}catch(e){}throw err('approval_required')}
+    if(r.status===401){tok=null;try{localStorage.removeItem(KEY)}catch(e){}if(!retry&&await silent())return api(path,opt,true);throw err('approval_required')}
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw err(r.status>=500?'upstream_error':'tool_error',(j.error&&j.error.message)||('Fehler '+r.status));
     return j;
@@ -86,15 +110,17 @@
   window.hhGoogle={
     watchTool(server,tool,input,cb,opts){
       const w={tool,input,cb,on:true};watchers.add(w);fire(w);
-      const ms=opts&&opts.refetchInterval;const t=ms?setInterval(()=>{if(valid())fire(w)},ms):null;
+      const ms=opts&&opts.refetchInterval;const t=ms?setInterval(()=>{if(valid()||mode==='code')fire(w)},ms):null;
       return ()=>{w.on=false;watchers.delete(w);if(t)clearInterval(t)};
     },
     callTool(server,tool,input){
       // Ohne gültige Anmeldung zuerst das Google-Fenster öffnen (synchron im Klick).
-      if(!valid())return login().then(()=>run(tool,input));
-      return run(tool,input);
+      if(valid())return run(tool,input);
+      // Zuerst still über den gespeicherten Dauerzugang versuchen; das Google-Fenster nur, wenn nötig.
+      if(mode!=='token'&&lastOk!==false)return silent().then(ok=>ok?run(tool,input):login().then(()=>run(tool,input)));
+      return login().then(()=>run(tool,input));
     },
     async invalidate(server,tool){watchers.forEach(w=>{if(!tool||w.tool===tool)fire(w)})},
-    signOut(){if(tok&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(tok.access_token,()=>{})}catch(e){}tok=null;try{localStorage.removeItem(KEY)}catch(e){}refreshAll()}
+    signOut(){tok=null;try{localStorage.removeItem(KEY)}catch(e){}refreshAll()}
   };
 })();

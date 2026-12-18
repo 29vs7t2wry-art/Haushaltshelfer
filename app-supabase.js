@@ -5,6 +5,7 @@
   const SB_KEY='sb_publishable_vRADLqSZXlv3OOY97LYcZA_w6WRytIn';
   const sb=window.supabase.createClient(SB_URL,SB_KEY);
   window.sb=sb;
+  window.hhFn=async(name,body)=>{const {data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/'+name,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+(session?session.access_token:'')},body:JSON.stringify(body||{})});return {status:r.status,body:await r.json().catch(()=>({}))}};
   const $=i=>document.getElementById(i);
   let HH=null,resolveReady;const ready=new Promise(r=>resolveReady=r);
   window.HH=()=>HH;
