@@ -227,6 +227,7 @@ function monthEnd(list,accs,months){const by=new Map(accs.map(a=>[a.k,[]]));for(
 
 /* ---------- Verträge/Abos aus den Buchungen erkennen ---------- */
 const KMAP=[[/miete/i,'Miete'],[/strom/i,'Strom'],[/gas/i,'Gas'],[/internet|telefon/i,'Internet'],[/mobilfunk/i,'Handy'],[/serien|filme|musik|podcast|prime|in-app|streaming/i,'Streaming'],[/versicherung/i,'Versicherung'],[/sport|fitness|mitgliedschaft/i,'Fitness'],[/buecher|zeitung/i,'Zeitung']];
+const ignored=()=>{try{return JSON.parse(localStorage.getItem('hh_ctIgnore')||'[]')}catch(e){return []}};
 function detect(list,all){
   const today=new Date().toISOString().slice(0,10),day=s=>Date.parse(s)/864e5,grp=new Map();
   const wgK=new Set(list.filter(r=>r.owner==null).map(r=>r.iban4));
@@ -234,16 +235,17 @@ function detect(list,all){
     if(r.owner!=null&&r.cp4&&wgK.has(r.cp4))t='wgb';else if(r.umb)continue;else if(r.cat==='Sparen')t='save';else if(r.cat==='Essen & Trinken')continue;
     if(t!=='fix'&&!all)continue;
     const k=t+'|'+r.iban4+'|'+(t==='wgb'?'':r.party.trim().toLowerCase())+(t==='save'?'|'+Math.round(-r.amt):'');if(!grp.has(k))grp.set(k,[]);grp.get(k).push(r)}
-  const out=[];
-  for(const [k,l0] of grp){const t=k.split('|')[0];
+  const out=[],ign=ignored();
+  for(const [k,l0] of grp){if(ign.includes(k))continue;const t=k.split('|')[0];
     let l=l0;if(t==='wgb'){const dauer=l0.filter(r=>/Dauerauftrag/.test(r.art||''));if(dauer.length>=3)l=dauer}
     if(l.length<2)continue;l.sort((a,b)=>a.d<b.d?-1:1);
     if(t==='wgb'){const m=new Map();for(const r of l){const mm=r.d.slice(0,7);m.set(mm,(m.get(mm)||0)-r.amt)}
       const lr=l[l.length-1];if(day(today)-day(lr.d)>75)continue;const ms=[...m.keys()].sort().slice(-4,-1),v=ms.length?ms.reduce((s,x)=>s+m.get(x),0)/ms.length:-lr.amt;
       out.push({key:k,type:t,name:'Beitrag WG-Konto',sub:'Daueraufträge ans WG-Konto (Ø letzte Monate)',kind:'Sonstiges',cost:v,int:1,last:lr.d,n:l.length,wg:false,iban4:lr.iban4,acc:lr.acc,dkb:false,late:false});continue}
     const last=l.slice(-6),gaps=[];for(let i=1;i<last.length;i++)gaps.push(day(last[i].d)-day(last[i-1].d));
-    const md=gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length/2)];
+    const g3=gaps.slice(-3),md=g3.slice().sort((a,b)=>a-b)[Math.floor(g3.length/2)];
     const T=md>=25&&md<=35?1:md>=80&&md<=100?3:md>=340&&md<=390?12:0;if(!T)continue;if(T!==12&&l.length<3)continue;
+    if(Math.max(...gaps.slice(-2))>({1:35,3:100,12:390})[T]*2.2)continue;
     const vf=last.some(r=>r.vertrag),am=last.map(r=>-r.amt),mean=am.reduce((s,v)=>s+v,0)/am.length,cv=Math.sqrt(am.reduce((s,v)=>s+(v-mean)**2,0)/am.length)/Math.max(1,mean);
     if(!vf&&!(cv<0.05&&l.length>=(T===12?3:4)))continue;
     const lr=l[l.length-1],age=day(today)-day(lr.d);if(age>md*4+10)continue;const late=age>md*1.6+10;
@@ -265,15 +267,15 @@ function monthSec(list,accs,wgView){
   const lbl=k=>{const a=accs.find(x=>x.k===k);return a?a.label:'…'+k};
   const by=new Map();for(const c of fix){if(!by.has(c.iban4))by.set(c.iban4,[]);by.get(c.iban4).push(c)}
   const iv={1:'monatlich',3:'vierteljährlich',12:'jährlich'};
-  const row=c=>`<tr><td>${esc(c.name)}${c.late?' <small class="warn">läuft das noch?</small>':''}</td><td>${esc(c.sub)}</td><td>${esc(iv[c.int])}</td><td class="n">${esc(eur2(c.cost))}</td><td class="n">${esc(eur2(c.cost/c.int))}</td></tr>`;
+  const row=c=>`<tr><td>${esc(c.name)}${c.late?' <small class="warn">läuft das noch?</small>':''}</td><td>${esc(c.sub)}</td><td>${esc(iv[c.int])}</td><td class="n">${esc(eur2(c.cost))}</td><td class="n">${esc(eur2(c.cost/c.int))}</td><td>${c.type==='wgb'?'':`<button class="x" type="button" data-fign="${esc(c.key)}" title="Läuft nicht mehr, ausblenden" aria-label="${esc(c.name)} ausblenden">×</button>`}</td></tr>`;
   const seg=[['Fixkosten',F,'b1'],['Sparraten',S,'b3'],['Variable Ausgaben',V,'b2'],['Übrig',Math.max(0,U),'b4']],tot=Math.max(1,seg.reduce((s,x)=>s+x[1],0));
   const mlab=ms.map(m=>MN[+m.slice(5)-1]).join(', ');
-  return `<section class="fsec"><h3>Monatsübersicht</h3><p class="fsub">${wgView?'Einzahlungen':'Einnahmen'} und Ausgaben als Durchschnitt der letzten drei vollen Monate (${esc(mlab)}). Fixkosten sind die erkannten Verträge und Abos, umgerechnet auf einen Monat.</p>
+  return `<section class="fsec"><h3>Monatsübersicht</h3><p class="fsub">${wgView?'Einzahlungen':'Einnahmen'} und Ausgaben als Durchschnitt der letzten drei vollen Monate (${esc(mlab)}). Fixkosten sind die erkannten Verträge und Abos, umgerechnet auf einen Monat. Mit × blendest du etwas aus, das nicht mehr läuft.</p>
   <div class="ftiles">${tile(wgView?'Einzahlungen Ø':'Regelmäßige Einnahmen Ø',eur(inc),wgView?'pro Monat':'Gehalt und Mieteinnahmen pro Monat')}${tile('Fixkosten',eur(F),fix.length+' Verträge/Abos')}${sav.length?tile('Sparraten',eur(S),'feste Sparpläne'):''}${tile('Variable Ausgaben Ø',eur(V),'alles außer Fixkosten')}${tile('Übrig pro Monat',eur(U),U<0?'mehr ausgegeben als eingenommen':'')}</div>
   <div class="stk" role="img" aria-label="Aufteilung pro Monat">${seg.filter(x=>x[1]>0.5).map(x=>`<i class="${x[2]}" style="flex:${x[1]/tot}" data-tip="${esc(x[0]+': '+eur(x[1])+' ('+Math.round(x[1]/tot*100)+' %)')}"></i>`).join('')}</div>
   <div class="flg">${seg.filter(x=>x[1]>0.5).map(x=>`<span><i class="sw ${x[2].replace('b','s')}"></i>${esc(x[0])} ${esc(eur(x[1]))}</span>`).join('')}</div>
-  ${[...by].map(([k,l])=>`<h4 class="fh4">Fixkosten ${esc(lbl(k))}: ${esc(eur(l.reduce((s,c)=>s+c.cost/c.int,0)))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`).join('')}
-  ${sav.length?`<h4 class="fh4">Sparraten: ${esc(eur(S))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th></tr></thead><tbody>${sav.map(row).join('')}</tbody></table></div>`:''}
+  ${[...by].map(([k,l])=>`<h4 class="fh4">Fixkosten ${esc(lbl(k))}: ${esc(eur(l.reduce((s,c)=>s+c.cost/c.int,0)))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th><th></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`).join('')}
+  ${sav.length?`<h4 class="fh4">Sparraten: ${esc(eur(S))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th><th></th></tr></thead><tbody>${sav.map(row).join('')}</tbody></table></div>`:''}
   ${!wgView&&one>0.5?`<p class="fsub">Nicht eingerechnet: sonstige, meist einmalige Einnahmen von zusammen ${esc(eur(one*3))} in diesen drei Monaten.</p>`:''}
   </section>`;
 }
@@ -295,6 +297,7 @@ function render(){
 }
 document.addEventListener('click',e=>{
   const v=e.target.closest('[data-fv]');if(v){view=v.dataset.fv;openCat='';localStorage.setItem('fin_view',view);render();return}
+  const ig=e.target.closest('[data-fign]');if(ig){const l=ignored();l.push(ig.dataset.fign);localStorage.setItem('hh_ctIgnore',JSON.stringify(l));render();return}
   const c=e.target.closest('[data-fcat]');if(c){openCat=openCat===c.dataset.fcat?'':c.dataset.fcat;render()}
 });
 document.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('[data-fcat]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();c.click()}});
