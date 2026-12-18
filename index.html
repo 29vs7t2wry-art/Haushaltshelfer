@@ -323,7 +323,27 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 </section>
 
 <style>
-.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+.rrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;cursor:pointer;color:inherit;font:inherit;min-height:72px}
+.rrow:hover{border-color:var(--pri)}
+.rrow img,.rrow .ph{width:64px;height:64px;flex:none;border-radius:10px;object-fit:cover;background:var(--pri2);display:grid;place-items:center;font-size:24px}
+.rrow b{display:block;font-size:16px;line-height:1.3}
+.rrow small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+dialog.recd{border:0;border-radius:20px;padding:0;width:min(640px,96vw);max-height:92vh;background:var(--card);color:var(--ink)}
+dialog.recd::backdrop{background:rgba(20,10,18,.55)}
+.recd .hero{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--pri2)}
+.recd .in{padding:16px 18px 20px}
+.recd h2{font-size:22px;margin:0 0 4px}
+.recd .meta{color:var(--mut);font-size:14px;margin:0 0 12px}
+.recd .acts{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--pri2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ib:hover,.ib[aria-expanded=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.ib svg{width:22px;height:22px}
+.recd .close{position:sticky;top:8px;float:right;margin:8px 8px -52px 0;z-index:2;background:var(--card)}
+.recd .pick{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0 0 12px}
+.recd ul,.recd ol{padding-left:20px;margin:6px 0 12px}
+.recd h3{font-size:16px;margin:12px 0 4px}
+.recd a{color:var(--hd);font-weight:600}
 .rec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .rec h3{font-size:17px;margin-bottom:6px}
 .rec p{margin:0 0 8px;font-size:14px;color:var(--mut)}
@@ -342,6 +362,20 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
   <p class="none" id="recInfo"></p>
   <p class="none" id="recMsg" role="status" style="margin:0 0 12px"></p>
   <div class="recs" id="recs"></div>
+  <dialog class="recd" id="recD" aria-labelledby="rdT">
+    <button class="ib close" type="button" id="rdClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <img class="hero" id="rdImg" alt="" hidden>
+    <div class="in">
+      <h2 id="rdT"></h2><p class="meta" id="rdMeta"></p>
+      <div class="acts">
+        <button class="ib" type="button" id="rdShop" title="Zutaten auf die Einkaufsliste" aria-label="Zutaten auf die Einkaufsliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 7H6"/></svg></button>
+        <button class="ib" type="button" id="rdPlan" title="In den Essensplan" aria-label="In den Essensplan" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></button>
+        <span class="none" id="rdMsg" role="status" style="font-size:14px"></span>
+      </div>
+      <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
+      <div id="rdBody"></div>
+    </div>
+  </dialog>
   <p class="note">Importierte Rezepte werden gemeinsam gespeichert. Die Supermarkt-Bereiche der Zutaten schätzt der Helfer anhand des Namens. Fehlt bei einem Rezept die Portionszahl, kommt die Rezeptmenge ohne Hochrechnen auf die Einkaufsliste.</p>
 </section>
 
@@ -368,8 +402,8 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=7"></script>
-<script src="app-supabase.js?v=7"></script>
+<script src="app-google.js?v=8"></script>
+<script src="app-supabase.js?v=8"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -492,7 +526,7 @@ function shopList(){
 const amt=(a,u)=>{const v=Math.round(a*10)/10;return (Number.isInteger(v)?v:v.toLocaleString('de-DE'))+' '+u};
 let hideDone=false;
 function renderShop(){
-  const list=shopList().concat(items.map(x=>({k:'m_'+x.id,n:x.t,c:'Sonstiges',man:x.id})));
+  const list=shopList().concat(items.map(x=>({k:'m_'+x.id,n:x.t,c:x.c||'Sonstiges',man:x.id})));
   const shown=list.filter(x=>!(hideDone&&checks[x.k]));
   $('shopInfo').textContent=list.filter(x=>!checks[x.k]).length+' von '+list.length+' offen';
   const cats=[...new Set(shown.map(x=>x.c))];
@@ -632,8 +666,19 @@ function renderRecs(){
   const q=($('recQ').value||'').toLowerCase().trim();
   const list=R.filter(r=>!q||(r.n+' '+r.tags.join(' ')+' '+r.z.map(z=>z[0]).join(' ')).toLowerCase().includes(q));
   $('recInfo').textContent=(q?list.length+' von ':'')+R.length+' Rezepte'+(R===SAMPLE_R?' (Beispielrezepte mit ausgedachten Mengen). Importiere deine Körbchen-Rezepte über den Button.':'');
-  $('recs').innerHTML=list.length?list.map(r=>`<article class="rec">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:''}<h3>${esc(r.n)}</h3><p>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.serv?' · '+esc(r.serv)+' Portionen':''}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</p><ul>${r.z.map(z=>`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<details><summary>Zubereitung</summary><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}</article>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
+  $('recs').innerHTML=list.length?list.map(r=>`<button type="button" class="rrow" data-rec="${esc(r.id)}">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:'<span class="ph" aria-hidden="true">🍽</span>'}<span><b>${esc(r.n)}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</small></span></button>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
+  if(recOpen)fillRec();
 }
+let recOpen=null;
+const zText=z=>z[4]||(amt(z[1]*Math.max(1,members.length),z[2])+' '+z[0]);
+function fillRec(){
+  const r=byId[recOpen];if(!r){$('recD').close();return}
+  const im=$('rdImg');if(r.img){im.src=imgSrc(r.img);im.hidden=false}else{im.hidden=true;im.removeAttribute('src')}
+  $('rdT').textContent=r.n;
+  $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv?' · '+r.serv+' Portionen':'')+(r.tags.length?' · '+r.tags.join(', '):'');
+  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
+}
+function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
@@ -908,6 +953,19 @@ async function importRecipes(file){
 }
 $('recFile').addEventListener('change',e=>importRecipes(e.target.files[0]));
 $('recQ').addEventListener('input',renderRecs);
+$('recs').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(b)openRec(b.dataset.rec)});
+$('rdClose').addEventListener('click',()=>$('recD').close());
+$('recD').addEventListener('click',e=>{if(e.target===$('recD'))$('recD').close()});
+$('recD').addEventListener('close',()=>{recOpen=null});
+$('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
+  for(const z of r.z){const id=uid(),o={id,t:zText(z),c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
+  renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
+$('rdPlan').addEventListener('click',()=>{const p=$('rdPick'),o=p.hidden;p.hidden=!o;$('rdPlan').setAttribute('aria-expanded',String(o));if(o)$('rdDate').focus()});
+$('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').value;if(!r)return;if(!d){$('rdMsg').textContent='Bitte ein Datum wählen.';return}
+  const old=plan[d]&&byId[plan[d]]&&plan[d]!==r.id?byId[plan[d]].n:'';
+  plan[d]=r.id;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,{date:d,r:r.id});
+  $('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');
+  $('rdMsg').textContent='Für '+pdate(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' eingeplant'+(old?' (statt '+old+')':'')+'.'});
 
 /* ---------- Personen ---------- */
 let memDb=false,pplPending=false,pDelArm='';
