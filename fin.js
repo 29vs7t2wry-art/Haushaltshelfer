@@ -237,8 +237,8 @@ function detect(list){
     const T=md>=25&&md<=35?1:md>=80&&md<=100?3:md>=340&&md<=390?12:0;if(!T)continue;if(T!==12&&l.length<3)continue;
     const vf=last.some(r=>r.vertrag),am=last.map(r=>-r.amt),mean=am.reduce((s,v)=>s+v,0)/am.length,cv=Math.sqrt(am.reduce((s,v)=>s+(v-mean)**2,0)/am.length)/Math.max(1,mean);
     if(!vf&&!(cv<0.05&&l.length>=(T===12?3:4)))continue;
-    const lr=l[l.length-1];if(day(today)-day(lr.d)>md*1.6+10)continue;
-    const sub=nice(lr.sub||'');out.push({key:k,name:lr.party,sub,kind:(KMAP.find(([re])=>re.test(lr.sub||''))||[,'Sonstiges'])[1],cost:-lr.amt,int:T,last:lr.d,n:l.length,wg:lr.owner==null,dkb:vf});
+    const lr=l[l.length-1],age=day(today)-day(lr.d);if(age>md*4+10)continue;const late=age>md*1.6+10;
+    const sub=nice(lr.sub||'');out.push({key:k,name:lr.party,sub,kind:(KMAP.find(([re])=>re.test(lr.sub||''))||[,'Sonstiges'])[1],cost:-lr.amt,int:T,last:lr.d,n:l.length,wg:lr.owner==null,dkb:vf,late});
   }
   return out.sort((a,b)=>b.cost/b.int-a.cost/a.int);
 }

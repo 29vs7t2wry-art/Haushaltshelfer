@@ -468,7 +468,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="app-google.js?v=19"></script>
 <script src="app-supabase.js?v=19"></script>
-<script src="fin.js?v=21"></script>
+<script src="fin.js?v=22"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -748,7 +748,7 @@ async function renderAuto(){
   const have=c=>contracts.some(x=>x.auto===c.key||(!x.auto&&x.kind===c.kind&&(x.prov||x.name||'').trim().toLowerCase()===c.name.trim().toLowerCase()));
   const l=ctAutoL.filter(c=>!have(c)&&!ctIgn.includes(c.key)),iv={1:'monatlich',3:'vierteljährlich',12:'jährlich'};
   box.innerHTML=l.length?`<h3 style="font-size:16px;margin-top:14px">Aus deinen Kontodaten erkannt</h3><p class="none">Regelmäßige Abbuchungen aus dem Reiter Finanzen. Mit „Übernehmen“ kommen sie in die Liste oben und sind dann für den ganzen Haushalt sichtbar.</p>`+
-    l.map(c=>`<div class="ct" style="grid-template-columns:minmax(0,1fr) auto auto auto"><b>${esc(c.name)} <span class="tag soft">${esc(c.kind)}</span>${c.wg?' <span class="tag soft">WG-Konto</span>':''}</b><span class="c">${esc(eur(c.cost/c.int))}/Monat</span><button class="btn ghost" type="button" data-cadd="${esc(c.key)}" style="min-height:36px;padding:6px 12px">Übernehmen</button><button class="x" type="button" data-cign="${esc(c.key)}" aria-label="${esc(c.name)} ausblenden" title="Ausblenden">×</button><small>${esc(c.sub)} · ${esc(eur(c.cost))} ${esc(iv[c.int])} · zuletzt ${esc(fdate(c.last))} · ${c.n} Zahlungen${c.dkb?' · von der DKB als Vertrag erkannt':''}</small></div>`).join(''):'';
+    l.map(c=>`<div class="ct" style="grid-template-columns:minmax(0,1fr) auto auto auto"><b>${esc(c.name)} <span class="tag soft">${esc(c.kind)}</span>${c.wg?' <span class="tag soft">WG-Konto</span>':''}</b><span class="c">${esc(eur(c.cost/c.int))}/Monat</span><button class="btn ghost" type="button" data-cadd="${esc(c.key)}" style="min-height:36px;padding:6px 12px">Übernehmen</button><button class="x" type="button" data-cign="${esc(c.key)}" aria-label="${esc(c.name)} ausblenden" title="Ausblenden">×</button><small>${esc(c.sub)} · ${esc(eur(c.cost))} ${esc(iv[c.int])} · zuletzt ${esc(fdate(c.last))} · ${c.n} Zahlungen${c.dkb?' · von der DKB als Vertrag erkannt':''}${c.late?' · <span class="warn">letzte Zahlung länger her, läuft das noch?</span>':''}</small></div>`).join(''):'';
 }
 $('ctAuto').addEventListener('click',e=>{
   const a=e.target.closest('[data-cadd]'),g=e.target.closest('[data-cign]');
