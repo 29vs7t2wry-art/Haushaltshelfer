@@ -84,6 +84,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button role="tab" id="t-einkauf" aria-selected="false">Einkauf</button>
       <button role="tab" id="t-todo" aria-selected="false">To-dos</button>
       <button role="tab" id="t-budget" aria-selected="false">Budget</button>
+      <button role="tab" id="t-finanzen" aria-selected="false">Finanzen</button>
       <button role="tab" id="t-vertraege" aria-selected="false">Verträge</button>
       <button role="tab" id="t-rezepte" aria-selected="false">Rezepte</button>
       <button role="tab" id="t-personen" aria-selected="false">Personen</button>
@@ -302,6 +303,43 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 .links{display:flex;gap:8px;flex-wrap:wrap}
 .links a{color:var(--hd);font-weight:600}
 </style>
+<style>
+#p-finanzen{--f1:light-dark(#257de0,#338ced);--f2:light-dark(#f47230,#e76624);--fgr:light-dark(#ece4ea,#33262f)}
+.fsec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0;display:flex;flex-direction:column;gap:8px}
+.fsec h3{color:var(--hd)}.fsub{color:var(--mut);font-size:14px;margin:0}
+.ftiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px}
+.ftile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.fsec .ftile{background:var(--pri2);border:0}
+.ftile span{color:var(--mut);font-size:13px}.ftile b{font-size:20px;font-variant-numeric:tabular-nums}.ftile small{color:var(--mut);font-size:12px}
+svg.fc{width:100%;height:auto;display:block}
+.fc .gr{stroke:var(--fgr);stroke-width:1}.fc .bl{stroke:var(--mut);stroke-width:1}.fc .ax{fill:var(--mut);font-size:11px}
+.fc .b1{fill:var(--f1)}.fc .b2{fill:var(--f2)}.fc .ln{fill:none;stroke:var(--f1);stroke-width:2;stroke-linejoin:round}
+.fc .dt{fill:var(--f1);stroke:var(--card);stroke-width:2}.fc .xh{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+.fc .hit:hover path{opacity:.85}
+.flg{display:flex;gap:16px;font-size:14px;color:var(--ink)}.flg span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}.sw.s1{background:var(--f1)}.sw.s2{background:var(--f2)}
+.hb{display:flex;flex-direction:column;gap:6px}
+.hbr{display:grid;grid-template-columns:minmax(90px,200px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;min-height:28px;border-radius:8px;padding:0 4px}
+.hbr[role=button]{cursor:pointer}.hbr[role=button]:hover{background:var(--pri2)}
+.hbr.sub{font-size:13px;color:var(--mut)}.hbr.sub .hn{padding-left:16px}
+.hn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ht{height:12px}.ht i{display:block;height:100%;background:var(--f1);border-radius:0 4px 4px 0}
+.hbr.sub .ht i{opacity:.55}.hv{font-variant-numeric:tabular-nums;text-align:right;min-width:80px}
+.tw{overflow-x:auto}.fsec table{border-collapse:collapse;width:100%;font-size:14px}.fsec th,.fsec td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.fsec td.n,.fsec th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ftab summary{cursor:pointer;color:var(--hd);font-size:14px;font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.fy{display:flex;align-items:center;gap:8px}.fy select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:4px 8px}
+.ftip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;pointer-events:none;max-width:320px}
+.fimp{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+</style>
+<section id="p-finanzen" hidden>
+  <div class="card"><h3>DKB-Export importieren</h3>
+    <p class="fsub">Im DKB-Banking unter Finanzen „Alle Buchungen“ als Excel exportieren und hier hochladen. Bereits importierte Buchungen werden erkannt und nicht doppelt gespeichert. Deine eigenen Konten siehst nur du, das WG-Konto sieht der ganze Haushalt.</p>
+    <div class="fimp"><label class="btn ghost" for="finFile" style="display:inline-flex;align-items:center">Excel-Datei wählen</label><input type="file" id="finFile" accept=".xlsx" style="position:absolute;opacity:0;width:1px;height:1px"><span id="finMsg" class="fsub" role="status"></span></div>
+  </div>
+  <div id="finBody"></div>
+</section>
 <section id="p-vertraege" hidden>
   <div class="kpis" id="ctKpis"></div>
   <div class="two">
@@ -427,8 +465,9 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=18"></script>
-<script src="app-supabase.js?v=18"></script>
+<script src="app-google.js?v=19"></script>
+<script src="app-supabase.js?v=19"></script>
+<script src="fin.js?v=19"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -737,8 +776,8 @@ function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=tru
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
-const tabs=['woche','kalender','einkauf','todo','budget','vertraege','rezepte','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
+const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','personen'];
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
