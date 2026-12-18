@@ -69,7 +69,7 @@
     e.preventDefault();const email=$('authEmail').value.trim(),pw=$('authPw').value;const mode=e.submitter&&e.submitter.id==='authSignup'?'up':'in';
     if(!email||pw.length<8){msg('Bitte E-Mail und ein Passwort mit mindestens 8 Zeichen eingeben.');return}
     msg(mode==='up'?'Konto wird angelegt …':'Anmeldung läuft …');
-    if(mode==='up'){const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error){msg(error.message);return}if(!data.session){msg('Fast geschafft: Bestätige bitte den Link in der E-Mail, die Supabase dir geschickt hat. Danach meldest du dich hier an.');return}}
+    if(mode==='up'){const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error){msg(/database error|invite_required/i.test(error.message)?'Registrieren geht nur mit Einladung. Bitte lass dich von jemandem aus dem Haushalt mit genau dieser E-Mail-Adresse einladen.':error.message);return}if(!data.session){msg('Fast geschafft: Bestätige bitte den Link in der E-Mail, die Supabase dir geschickt hat. Danach meldest du dich hier an.');return}}
     else{const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error){msg(error.message==='Invalid login credentials'?'E-Mail oder Passwort stimmt nicht.':error.message==='Email not confirmed'?'Bitte bestätige zuerst den Link in der E-Mail.':error.message);return}}
   });
   $('hhCreate').addEventListener('click',async()=>{const {error}=await sb.rpc('create_household',{p_name:$('hhName').value||'Haushalt'});if(error){msg(error.message);return}$('hhBox').hidden=true;afterLogin()});
