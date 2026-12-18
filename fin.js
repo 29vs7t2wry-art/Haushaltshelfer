@@ -86,7 +86,9 @@ async function doImport(file){
 }
 
 /* ---------- Laden ---------- */
-async function load(){
+let loadP=null;
+function load(){if(!loadP)loadP=load0().finally(()=>{loadP=null});return loadP}
+async function load0(){
   const sb=window.sb,HH=window.HH&&window.HH();if(!sb||!HH||loading)return;loading=true;
   try{const out=[];for(let f=0;;f+=1000){const {data,error}=await sb.from('fin_tx').select('id,owner,acc,iban4,d,amt,bal,party,purpose,cat,sub,umb,art,vertrag,turnus,tags,cp4,seq').eq('household_id',HH).order('d').order('id').range(f,f+999);
       if(error)throw error;out.push(...data);if(data.length<1000)break}
@@ -222,6 +224,25 @@ function monthRange(a,b){const out=[];let y=+a.slice(0,4),m=+a.slice(5,7);const 
 function monthEnd(list,accs,months){const by=new Map(accs.map(a=>[a.k,[]]));for(const r of list)if(by.has(r.iban4)&&r.bal!=null)by.get(r.iban4).push(r);
   for(const arr of by.values())arr.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:(y.seq??0)-(x.seq??0));
   return months.map(m=>{let v=0;for(const arr of by.values()){let b=null;for(const r of arr){if(r.d.slice(0,7)<=m)b=r.bal;else break}v+=b||0}const [y,mm]=m.split('-');return {m:MN[+mm-1]+' '+y.slice(2),v}})}
+
+/* ---------- Verträge/Abos aus den Buchungen erkennen ---------- */
+const KMAP=[[/miete/i,'Miete'],[/strom/i,'Strom'],[/gas/i,'Gas'],[/internet|telefon/i,'Internet'],[/mobilfunk/i,'Handy'],[/serien|filme|musik|podcast|prime|in-app|streaming/i,'Streaming'],[/versicherung/i,'Versicherung'],[/sport|fitness|mitgliedschaft/i,'Fitness'],[/buecher|zeitung/i,'Zeitung']];
+function detect(list){
+  const today=new Date().toISOString().slice(0,10),day=s=>Date.parse(s)/864e5,grp=new Map();
+  for(const r of list){if(r.amt>=0||r.umb||r.cat==='Sparen'||r.cat==='Essen & Trinken'||!r.party)continue;
+    const k=(r.owner==null?'wg|':'me|')+r.party.trim().toLowerCase();if(!grp.has(k))grp.set(k,[]);grp.get(k).push(r)}
+  const out=[];
+  for(const [k,l] of grp){if(l.length<2)continue;l.sort((a,b)=>a.d<b.d?-1:1);const last=l.slice(-6),gaps=[];for(let i=1;i<last.length;i++)gaps.push(day(last[i].d)-day(last[i-1].d));
+    const md=gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length/2)];
+    const T=md>=25&&md<=35?1:md>=80&&md<=100?3:md>=340&&md<=390?12:0;if(!T)continue;if(T!==12&&l.length<3)continue;
+    const vf=last.some(r=>r.vertrag),am=last.map(r=>-r.amt),mean=am.reduce((s,v)=>s+v,0)/am.length,cv=Math.sqrt(am.reduce((s,v)=>s+(v-mean)**2,0)/am.length)/Math.max(1,mean);
+    if(!vf&&!(cv<0.05&&l.length>=(T===12?3:4)))continue;
+    const lr=l[l.length-1];if(day(today)-day(lr.d)>md*1.6+10)continue;
+    const sub=nice(lr.sub||'');out.push({key:k,name:lr.party,sub,kind:(KMAP.find(([re])=>re.test(lr.sub||''))||[,'Sonstiges'])[1],cost:-lr.amt,int:T,last:lr.d,n:l.length,wg:lr.owner==null,dkb:vf});
+  }
+  return out.sort((a,b)=>b.cost/b.int-a.cost/a.int);
+}
+window.finContracts=async()=>{if(!rows)await load();return rows?detect(rows):null};
 
 /* ---------- Rahmen ---------- */
 function render(){

@@ -356,6 +356,7 @@ svg.fc{width:100%;height:auto;display:block}
         <div style="align-self:end"><button class="btn" type="submit" style="width:100%">Vertrag hinzufügen</button></div>
       </form>
       <div id="cts"></div>
+      <div id="ctAuto"></div>
     </div>
     <div class="card">
       <h3>Strom-Check</h3>
@@ -467,7 +468,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="app-google.js?v=19"></script>
 <script src="app-supabase.js?v=19"></script>
-<script src="fin.js?v=20"></script>
+<script src="fin.js?v=21"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -727,7 +728,7 @@ function renderBudget(latest){
 }
 
 /* ---------- Verträge ---------- */
-const KINDS=['Strom','Gas','Internet','Handy','Streaming','Versicherung','Fitness','Zeitung','Sonstiges'];
+const KINDS=['Miete','Strom','Gas','Internet','Handy','Streaming','Versicherung','Fitness','Zeitung','Sonstiges'];
 $('cKind').innerHTML=KINDS.map(k=>`<option>${esc(k)}</option>`).join('');
 const monthly=c=>(+c.cost||0)/(+c.int||1);
 function deadline(c){if(!c.end)return null;const e=pdate(c.end);return new Date(e.getFullYear(),e.getMonth()-(+c.notice||0),e.getDate())}
@@ -737,7 +738,24 @@ function renderContracts(){
   $('ctKpis').innerHTML=[['Pro Monat',eur(tot)],['Pro Jahr',eur(tot*12)],['Kündigung bald fällig',String(soon.length)]].map(k=>`<div class="kpi"><small>${k[0]}</small><b>${k[1]}</b></div>`).join('');
   $('cts').innerHTML=contracts.length?contracts.slice().sort((a,b)=>monthly(b)-monthly(a)).map(c=>{const d=deadline(c),days=d?Math.ceil((d-now)/864e5):null;const iv={1:'monatlich',3:'vierteljährlich',12:'jährlich'}[c.int]||'';
     return `<div class="ct" style="grid-template-columns:minmax(0,1fr) auto auto"><b>${esc(c.name)} <span class="tag soft">${esc(c.kind)}</span></b><span class="c">${esc(eur(monthly(c)))}/Monat</span><button class="x" type="button" data-cdel="${esc(c.id)}" aria-label="${esc(c.name)} löschen">×</button><small>${esc(c.prov||'')}${c.prov?' · ':''}${esc(eur(+c.cost||0))} ${esc(iv)}${d?` · <span class="${days<=60&&days>=0?'warn':''}">${days<0?'Kündigungsfrist vorbei ('+esc(fdate(iso(d)))+')':'kündigen bis '+esc(fdate(iso(d)))}</span>`:''}</small></div>`}).join(''):'<p class="none">Noch keine Verträge. Trag oben den ersten ein.</p>';
+  renderAuto();
 }
+let ctIgn=ls.get('ctIgnore',[]),ctAutoL=null;
+async function renderAuto(){
+  const box=$('ctAuto');if(!box||!window.finContracts)return;
+  try{ctAutoL=await window.finContracts()}catch(e){ctAutoL=null}
+  if(!ctAutoL){box.innerHTML='';return}
+  const have=c=>contracts.some(x=>x.auto===c.key||(!x.auto&&x.kind===c.kind&&(x.prov||x.name||'').trim().toLowerCase()===c.name.trim().toLowerCase()));
+  const l=ctAutoL.filter(c=>!have(c)&&!ctIgn.includes(c.key)),iv={1:'monatlich',3:'vierteljährlich',12:'jährlich'};
+  box.innerHTML=l.length?`<h3 style="font-size:16px;margin-top:14px">Aus deinen Kontodaten erkannt</h3><p class="none">Regelmäßige Abbuchungen aus dem Reiter Finanzen. Mit „Übernehmen“ kommen sie in die Liste oben und sind dann für den ganzen Haushalt sichtbar.</p>`+
+    l.map(c=>`<div class="ct" style="grid-template-columns:minmax(0,1fr) auto auto auto"><b>${esc(c.name)} <span class="tag soft">${esc(c.kind)}</span>${c.wg?' <span class="tag soft">WG-Konto</span>':''}</b><span class="c">${esc(eur(c.cost/c.int))}/Monat</span><button class="btn ghost" type="button" data-cadd="${esc(c.key)}" style="min-height:36px;padding:6px 12px">Übernehmen</button><button class="x" type="button" data-cign="${esc(c.key)}" aria-label="${esc(c.name)} ausblenden" title="Ausblenden">×</button><small>${esc(c.sub)} · ${esc(eur(c.cost))} ${esc(iv[c.int])} · zuletzt ${esc(fdate(c.last))} · ${c.n} Zahlungen${c.dkb?' · von der DKB als Vertrag erkannt':''}</small></div>`).join(''):'';
+}
+$('ctAuto').addEventListener('click',e=>{
+  const a=e.target.closest('[data-cadd]'),g=e.target.closest('[data-cign]');
+  if(g){ctIgn.push(g.dataset.cign);ls.set('ctIgnore',ctIgn);renderAuto();return}
+  if(!a||!ctAutoL)return;const c=ctAutoL.find(x=>x.key===a.dataset.cadd);if(!c)return;
+  const o={id:uid(),name:c.name+(c.sub?' ('+c.sub+')':''),kind:c.kind,prov:c.name,cost:Math.round(c.cost*100)/100,int:c.int,end:'',notice:0,auto:c.key,ts:Date.now()};
+  contracts.push(o);renderContracts();save('contracts/'+o.id,o)});
 // Strom-Check (lokal)
 let st=ls.get('strom',{kwh:'',ap:'',gp:'',plz:''}),offers=ls.get('offers',[]);
 $('sKwh').value=st.kwh;$('sAp').value=st.ap;$('sGp').value=st.gp;$('sPlz').value=st.plz;
@@ -777,7 +795,7 @@ function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
 const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
