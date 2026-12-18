@@ -378,6 +378,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </style>
 <section id="p-rezepte" hidden>
   <div class="bar">
+    <div class="f" style="flex:0 1 200px"><label for="recF">Anzeigen</label><select id="recF"><option value="aktiv">Aktive Rezepte</option><option value="neu">Noch nie gekocht</option><option value="archiv">Archiv</option><option value="alle">Alle</option></select></div>
     <div class="f" style="flex:1 1 240px"><label for="recQ">Rezept suchen</label><input id="recQ" type="search" autocomplete="off" placeholder="z. B. Curry oder Kürbis"></div>
     <label class="btn ghost" style="display:inline-flex;align-items:center;align-self:end">Rezepte importieren<input type="file" id="recFile" accept=".json,application/json" hidden></label>
   </div>
@@ -395,6 +396,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
         <span class="none" id="rdMsg" role="status" style="font-size:14px"></span>
       </div>
       <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
+      <div id="rdSt"></div>
       <div id="rdBody"></div>
     </div>
   </dialog>
@@ -424,8 +426,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=9"></script>
-<script src="app-supabase.js?v=9"></script>
+<script src="app-google.js?v=10"></script>
+<script src="app-supabase.js?v=10"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -461,6 +463,7 @@ let R=[
  {id:'r8',n:'Pfannkuchen',t:25,tags:['vegetarisch','schnell'],z:[['Mehl',60,'g','Vorrat'],['Eier',1,'Stk','Kühlregal'],['Milch',120,'ml','Kühlregal'],['Apfelmus',80,'g','Vorrat']]}
 ];
 let byId=Object.fromEntries(R.map(r=>[r.id,r]));const SAMPLE_R=R;
+const act=()=>{const a=R.filter(r=>r.st!=='archiv');return a.length?a:R};
 let EV={0:[{p:'b',t:'Training bis 19:30',typ:'spaet'}],1:[{p:'a',t:'Geschäftsessen',typ:'weg'}],3:[{p:'c',t:'Chorprobe 18–20 Uhr',typ:'weg'},{p:'a',t:'Termin bis 18:45',typ:'spaet'}],4:[{p:'b',t:'Kino mit Freunden',typ:'weg'}],5:[{p:null,t:'Besuch zum Abendessen',typ:'gaeste',n:2}]};
 const DN=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const SAMPLE_EV=EV;let calLive=false;
@@ -505,11 +508,11 @@ function auto(){
   const used=new Set(),out=[];
   for(let i=0;i<7;i++){
     const f=info(i);
-    let c=R.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
+    const A=act();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
     const okp=c.filter(r=>f.home.every(m=>fits(r,m)));if(okp.length)c=okp;
     if(!f.quick&&!f.weekend)c.sort((a,b)=>(a.t??999)-(b.t??999));
     if(f.weekend)c.sort((a,b)=>(b.t??0)-(a.t??0));
-    const pick=c[0]||R[i%R.length];used.add(pick.id);out.push(pick.id);
+    const pick=c[0]||A[i%A.length];used.add(pick.id);out.push(pick.id);
   }
   return out;
 }
@@ -533,7 +536,7 @@ function renderWeek(){
     return `<article class="day${iso(d)===todayIso?' today':''}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs}
       <div class="home">Beim Essen: ${home}${f.guests?` <span class="tag">+${f.guests}</span>`:''}</div>
       <div class="meal"><label for="m${i}">Abendessen${own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)'}</label>
-      <select id="m${i}" data-i="${i}">${R.map(x=>`<option value="${x.id}"${x.id===r.id?' selected':''}>${esc(x.n)}</option>`).join('')}</select>
+      <select id="m${i}" data-i="${i}">${R.filter(x=>x.st!=='archiv'||x.id===r.id).map(x=>`<option value="${x.id}"${x.id===r.id?' selected':''}>${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select>
       <div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>${rateHtml(i,d)}</div></article>`;
   }).join('');
 }
@@ -686,9 +689,10 @@ function renderStrom(){
 /* ---------- Rezepte ---------- */
 function renderRecs(){
   const q=($('recQ').value||'').toLowerCase().trim();
-  const list=R.filter(r=>!q||(r.n+' '+r.tags.join(' ')+' '+r.z.map(z=>z[0]).join(' ')).toLowerCase().includes(q));
-  $('recInfo').textContent=(q?list.length+' von ':'')+R.length+' Rezepte'+(R===SAMPLE_R?' (Beispielrezepte mit ausgedachten Mengen). Importiere deine Körbchen-Rezepte über den Button.':'');
-  $('recs').innerHTML=list.length?list.map(r=>`<button type="button" class="rrow" data-rec="${esc(r.id)}">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:'<span class="ph" aria-hidden="true">🍽</span>'}<span><b>${esc(r.n)}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</small></span></button>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
+  const F=$('recF').value;
+  const list=R.filter(r=>(F==='alle'||(F==='aktiv'?r.st!=='archiv':F==='neu'?r.st==='neu':r.st==='archiv'))&&(!q||(r.n+' '+r.tags.join(' ')+' '+r.z.map(z=>z[0]).join(' ')).toLowerCase().includes(q)));
+  $('recInfo').textContent=list.length+' von '+R.length+' Rezepten'+(R.some(r=>r.st==='neu')?' · '+R.filter(r=>r.st==='neu').length+' noch nie gekocht':'')+(R.some(r=>r.st==='archiv')?' · '+R.filter(r=>r.st==='archiv').length+' archiviert':'')+(R===SAMPLE_R?' (Beispielrezepte mit ausgedachten Mengen). Importiere deine Körbchen-Rezepte über den Button.':'');
+  $('recs').innerHTML=list.length?list.map(r=>`<button type="button" class="rrow" data-rec="${esc(r.id)}">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:'<span class="ph" aria-hidden="true">🍽</span>'}<span><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':r.st==='archiv'?' <span class="tag soft">Archiv</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</small></span></button>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
   if(recOpen)fillRec();
 }
 let recOpen=null;
@@ -698,6 +702,9 @@ function fillRec(){
   const im=$('rdImg');if(r.img){im.src=imgSrc(r.img);im.hidden=false}else{im.hidden=true;im.removeAttribute('src')}
   $('rdT').textContent=r.n;
   $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv?' · '+r.serv+' Portionen':'')+(r.tags.length?' · '+r.tags.join(', '):'');
+  $('rdSt').innerHTML=r.st==='neu'?`<div class="ai" style="margin:0 0 12px"><b>Noch nie gekocht.</b> Nach dem ersten Kochen kurz einschätzen:<div class="pick" style="margin:8px 0 0"><div class="f" style="margin:0"><label for="rdMin">Wie lange hat es gedauert? (Minuten)</label><input id="rdMin" type="number" min="1" step="5" inputmode="numeric" value="${r.t||''}"></div><button class="btn" type="button" data-rst="bekannt">Behalten</button><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button></div></div>`
+    :r.st==='archiv'?`<div class="ai" style="margin:0 0 12px"><b>Archiviert.</b> Taucht nicht im Essensplan und in der Auswahl auf. <button class="btn ghost" type="button" data-rst="bekannt" style="margin-left:6px">Wieder aufnehmen</button></div>`
+    :`<p style="margin:0 0 12px"><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button> <button class="btn ghost" type="button" data-rst="neu">Als „noch nie gekocht“ markieren</button></p>`;
   $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
 }
 function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
@@ -730,7 +737,7 @@ async function aiPlan(){
   let start=days.findIndex(d=>iso(d)>=todayIso);if(start<0)start=7;
   const tage=[];for(let i=start;i<7;i++){const f=info(i);tage.push({tag:i,wochentag:DN[i],personen:f.persons,gaeste:f.guests,wenig_zeit:f.quick,wochenende:f.weekend,termine:f.ev.map(e=>e.t),vorlieben:f.home.filter(m=>m.prefs.length||m.dislike).map(m=>({name:m.name,vorlieben:m.prefs.map(p=>PL[p]),mag_nicht:m.dislike}))})}
   if(!tage.length){msg.textContent='Diese Woche ist schon vorbei.';btn.disabled=false;btn.textContent='Plan mit Claude erstellen';return}
-  const rez=R.map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.map(z=>z[0])}));
+  const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.map(z=>z[0]),...(r.st==='neu'?{neu:true}:{})}));
   const bew=Object.values(ratings).filter(x=>x&&x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(x=>({datum:x.date,gericht:byId[x.r]?byId[x.r].n:x.r,bewertung:RV[String(x.v)]||'',grund:x.why||''}));
   const prompt=`Du planst die Abendessen für einen Haushalt für die unten genannten Tage. Antworte nur mit JSON, ohne weiteren Text.
 
@@ -742,6 +749,7 @@ Regeln:
 - Wiederhole kein Gericht in dieser Woche, wenn es genug Rezepte gibt.
 - Nutze die Bewertungen: "Nicht nochmal" möglichst vermeiden, "Gut" öfter einplanen, Gründe wie "zu aufwendig" beachten.
 - Beachte die Vorlieben der Personen, die an dem Tag mitessen (Feld vorlieben), z. B. vegetarisch, und was sie nicht mögen. Passt kein Rezept, nimm das am besten passende und sag das im grund.
+- Rezepte mit neu = true wurden noch nie gekocht. Plane höchstens eins pro Woche ein, am besten an einem Tag mit Zeit, und sag das im grund.
 - Behaupte nichts, was nicht aus den Daten hervorgeht.
 
 Bisheriges Geschmacksprofil: ${profile||'noch keins'}
@@ -1028,7 +1036,8 @@ async function importRecipes(file){
   let n=0,img=0,imgErr=0,err=0;
   for(const x of list){
     const r=conv(x);msg.textContent='Importiere … '+(n+1)+' von '+list.length;
-    if(RD[r.id]&&RD[r.id].img)r.img=RD[r.id].img;
+    const old=RD[r.id];if(old){if(old.st)r.st=old.st;if(old.tested){r.tested=old.tested;r.t=old.t}}else if(R!==SAMPLE_R)r.st='neu';
+    if(old&&old.img)r.img=old.img;
     else if(assets&&typeof x.image==='string'&&x.image.startsWith('data:image/jpeg;base64,')){
       try{const b=atob(x.image.slice(23));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const a=await assets.upload(new Blob([u],{type:'image/jpeg'}));r.img=String(a.id);img++}catch(e){imgErr++}
     }
@@ -1043,6 +1052,15 @@ $('recs').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if
 $('rdClose').addEventListener('click',()=>$('recD').close());
 $('recD').addEventListener('click',e=>{if(e.target===$('recD'))$('recD').close()});
 $('recD').addEventListener('close',()=>{recOpen=null});
+$('recF').addEventListener('change',renderRecs);
+$('rdSt').addEventListener('click',async e=>{const b=e.target.closest('[data-rst]');if(!b)return;const r=byId[recOpen];if(!r)return;
+  if(!db){$('rdMsg').textContent='Speichern geht erst, wenn du angemeldet bist.';return}
+  const st=b.dataset.rst,was=r.st,u={...(RD[r.id]||r)};
+  if(was==='neu'&&st!=='neu'){const m=Math.round(+($('rdMin')&&$('rdMin').value));if(m>0)u.t=m;u.tested=todayIso}
+  if(st==='bekannt')delete u.st;else u.st=st;
+  await save('recipes/'+r.id,u);RD[r.id]={...u,tags:Array.isArray(u.tags)?u.tags:[]};
+  setRecipes(Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de')));
+  $('rdMsg').textContent=st==='archiv'?'Archiviert.':st==='neu'?'Als „noch nie gekocht“ markiert.':was==='neu'?'Gespeichert, das Rezept bleibt in der Auswahl.':'Wieder in der Auswahl.'});
 $('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
   for(const z of r.z){const id=uid(),o={id,t:zText(z),c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
   renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
