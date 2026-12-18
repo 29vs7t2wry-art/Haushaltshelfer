@@ -426,8 +426,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=13"></script>
-<script src="app-supabase.js?v=13"></script>
+<script src="app-google.js?v=14"></script>
+<script src="app-supabase.js?v=14"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -542,20 +542,45 @@ function renderWeek(){
 }
 
 /* ---------- Einkauf ---------- */
+const U_MAP={kg:['g',1000],g:['g',1],gr:['g',1],'gr.':['g',1],gramm:['g',1],l:['ml',1000],liter:['ml',1000],ml:['ml',1],cl:['ml',10],el:['EL',1],tl:['TL',1],'':['',1],stk:['',1],'stk.':['',1],'stück':['',1],zehe:['Zehe',1],zehen:['Zehe',1],stiel:['Stiel',1],stiele:['Stiel',1],prise:['Prise',1],prisen:['Prise',1],scheibe:['Scheibe',1],scheiben:['Scheibe',1],zweig:['Zweig',1],zweige:['Zweig',1],dose:['Dose',1],dosen:['Dose',1],glas:['Glas',1],'gläser':['Glas',1],bund:['Bund',1],packung:['Packung',1],packungen:['Packung',1],pck:['Packung',1],'pck.':['Packung',1],becher:['Becher',1],tasse:['Tasse',1],tassen:['Tasse',1]};
+const normU=u=>{const k=String(u||'').trim(),m=U_MAP[k.toLowerCase()];return m?m:[k,1]};
+const DESC=/^(frisch|gehackt|gewürfelt|gerieben|ger\.|klein|groß|mittelgroß|mittler|reif|optional|ggf\.|fein|grob|bio|geschält|etwas)(e|er|es|en|em)?$/i;
+function cleanName(n){let t=String(n||'');for(const c of [',',' - ',' oder ','(',' für ',' zum ',' zur '])
+  {const i=t.toLowerCase().indexOf(c);if(i>0)t=t.slice(0,i)}
+  const w=t.trim().split(/\s+/).filter(x=>!DESC.test(x));return w.join(' ')||String(n||'').trim()}
+const SING={eier:'ei',eigelbe:'eigelb',eiweiße:'eiweiß'};
+function baseKey(n){const w=cleanName(n).toLowerCase().split(' ');let l=w.pop();
+  l=SING[l]||l.replace(/(e|el|er)n$/,'$1').replace(/([aiou])s$/,'$1');w.push(l);return w.join(' ')}
+function parseItem(t){const m=String(t||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(\S+)?\s+(.+)$/);
+  if(!m)return {n:String(t||'').trim(),a:0,u:''};
+  const a=parseFloat(m[1].replace(',','.'));
+  if(m[2]&&U_MAP[m[2].toLowerCase()]!==undefined)return {n:m[3],a,u:m[2]};
+  return {n:(m[2]?m[2]+' ':'')+m[3],a,u:''}}
 function shopList(){
-  const m=new Map();
+  const m=new Map(),pre=wk?iso(days[0])+'_':'';
+  const add=(n,a,u,c,man)=>{let [nu,f]=normU(u);let b=baseKey(n);
+    if(/zehe$/.test(b)&&nu===''){b='knoblauch';nu='Zehe'}
+    const k=pre+b.replace(/[^A-Za-z0-9äöüÄÖÜß]/g,'_');
+    const o=m.get(k)||{k,n:cleanName(n),c:c||'',amts:{},man:[],a:0};
+    const cn=cleanName(n);if(cn.length<o.n.length)o.n=cn;if(!o.c&&c)o.c=c;
+    if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
+    if(man)o.man.push(man);m.set(k,o)};
   for(let i=0;i<7;i++){const f=info(i);if(!f.persons)continue;const r=byId[rid(i)];
-    for(const [n,a,u,c] of r.z){const k=(wk?iso(days[0])+'_':'')+(n+'_'+u).replace(/[^A-Za-z0-9äöüÄÖÜß]/g,'_');const o=m.get(k)||{k,n,u,c,a:0};o.a+=a*(r.serv===null?1:f.persons);m.set(k,o)}}
+    for(const [n,a,u,c] of r.z)add(n,a*(r.serv===null?1:f.persons),u,c)}
+  for(const x of items){if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
+  for(const o of m.values())o.c=o.c||'Sonstiges';
   return [...m.values()];
 }
 const amt=(a,u)=>{const v=Math.round(a*10)/10;return (Number.isInteger(v)?v:v.toLocaleString('de-DE'))+' '+u};
+const U_PL={Zehe:'Zehen',Stiel:'Stiele',Prise:'Prisen',Scheibe:'Scheiben',Zweig:'Zweige',Dose:'Dosen',Glas:'Gläser',Packung:'Packungen',Tasse:'Tassen'};
+function amtList(o){return Object.entries(o.amts).map(([u,a])=>u==='g'&&a>=1000?amt(a/1000,'kg'):u==='ml'&&a>=1000?amt(a/1000,'l'):amt(a,a>1&&U_PL[u]?U_PL[u]:u).trim()).join(' + ')}
 let hideDone=false;
 function renderShop(){
-  const list=shopList().concat(items.map(x=>({k:'m_'+x.id,n:x.t,c:x.c||'Sonstiges',man:x.id})));
+  const list=shopList();
   const shown=list.filter(x=>!(hideDone&&checks[x.k]));
   $('shopInfo').textContent=list.filter(x=>!checks[x.k]).length+' von '+list.length+' offen';
   const cats=[...new Set(shown.map(x=>x.c))];
-  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).map(x=>`<label class="it${checks[x.k]?' done':''}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.a?`<b>${esc(amt(x.a,x.u))}</b>`:''}${x.man?`<button class="x" type="button" data-del="${esc(x.man)}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
+  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).map(x=>`<label class="it${checks[x.k]?' done':''}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.a?`<b>${esc(amtList(x))}</b>`:''}${x.man.length?`<button class="x" type="button" data-del="${esc(x.man.join(','))}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
   $('clearDone').textContent=hideDone?'Abgehakte zeigen':'Abgehakte ausblenden';
 }
 
@@ -784,15 +809,15 @@ Antwortformat:
   btn.disabled=false;btn.textContent='Plan mit Claude erstellen';
 }
 $('aiPlan').addEventListener('click',aiPlan);
-$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();const id=b.dataset.del;items=items.filter(x=>x.id!==id);renderShop();del('items/'+id)});
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();const ids=b.dataset.del.split(',');items=items.filter(x=>!ids.includes(x.id));renderShop();ids.forEach(id=>del('items/'+id))});
 $('cats').addEventListener('change',e=>{const c=e.target.closest('input[data-k]');if(!c)return;checks[c.dataset.k]=c.checked;renderShop();save('checks/'+c.dataset.k,{k:c.dataset.k,done:c.checked})});
 $('clearDone').addEventListener('click',()=>{hideDone=!hideDone;renderShop()});
 let clrArm=false;
 $('clearAll').addEventListener('click',()=>{const b=$('clearAll');
   if(!clrArm){clrArm=true;b.textContent='Wirklich alle löschen?';setTimeout(()=>{if(clrArm){clrArm=false;b.textContent='Alle löschen'}},4000);return}
   clrArm=false;b.textContent='Alle löschen';
-  const man=items.slice();items=[];man.forEach(x=>del('items/'+x.id));
-  for(const x of shopList()){if(!checks[x.k]){checks[x.k]=true;save('checks/'+x.k,{k:x.k,done:true})}}
+  const keys=shopList().map(x=>x.k);const man=items.slice();items=[];man.forEach(x=>del('items/'+x.id));
+  for(const x of keys.map(k=>({k}))){if(!checks[x.k]){checks[x.k]=true;save('checks/'+x.k,{k:x.k,done:true})}}
   hideDone=true;renderShop()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};items.push(o);$('addText').value='';renderShop();save('items/'+id,o)});
 
@@ -1072,7 +1097,7 @@ $('rdSt').addEventListener('click',async e=>{const b=e.target.closest('[data-rst
   setRecipes(Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de')));
   $('rdMsg').textContent=st==='archiv'?'Archiviert.':st==='neu'?'Als „noch nie gekocht“ markiert.':was==='neu'?'Gespeichert, das Rezept bleibt in der Auswahl.':'Wieder in der Auswahl.'});
 $('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
-  for(const z of r.z){const id=uid(),o={id,t:zText(z),c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
+  for(const z of r.z){const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:Math.max(1,members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
   renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
 $('rdPlan').addEventListener('click',()=>{const p=$('rdPick'),o=p.hidden;p.hidden=!o;$('rdPlan').setAttribute('aria-expanded',String(o));if(o)$('rdDate').focus()});
 $('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').value;if(!r)return;if(!d){$('rdMsg').textContent='Bitte ein Datum wählen.';return}
