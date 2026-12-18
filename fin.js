@@ -108,6 +108,7 @@ function classify(r,accs){ /* returns {kind:'in'|'out'|'save'|'skip'|'wg', cat} 
   if(r.cp4&&wgK.has(r.cp4))return {kind:'wg',cat:'Beitrag WG-Konto'};
   if(r.umb)return {kind:'skip'};
   if(r.cat==='Sparen')return {kind:'save',cat:nice(r.sub||'Sparen')};
+  if(r.cat==='Einnahmen'&&r.sub==='Kapitalertraege'&&/verkauf|auszahlung vom trade republic/i.test(r.purpose||''))return {kind:'save',cat:'Wertpapierverkauf'};
   if(r.cat==='Einnahmen')return {kind:r.sub==='Kapitalertraege'?'cap':'in',cat:nice(r.sub||'Einnahmen')};
   return {kind:'out',cat:catName(r.cat),sub:nice(r.sub||'')};
 }
@@ -164,7 +165,7 @@ function renderMine(all,accs){
     if(k==='in')p.i+=x.r.amt;else if(k==='cap')p.k+=x.r.amt;else if(k==='out'||k==='wg')p.o-=x.r.amt;else if(k==='save')p.s-=x.r.amt}
   const lab=Y==='alle'?cats:MN,P=cats.map(c=>per.get(c));
   const sI=P.reduce((s,p)=>s+p.i,0),sO=P.reduce((s,p)=>s+p.o,0),sS=P.reduce((s,p)=>s+p.s,0),sK=P.reduce((s,p)=>s+p.k,0);
-  h+=`<section class="fsec"><h3>Einnahmen und Ausgaben ${Y==='alle'?'pro Jahr':Y}</h3><div class="ftiles">${tile('Einnahmen',eur(sI),'Gehalt, Mieteinnahmen, Sonstiges')}${tile('Ausgaben',eur(sO),'inkl. Beitrag WG-Konto')}${tile('Übrig',eur(sI-sO))}${tile('Sparquote',sI>0?Math.round((sI-sO)/sI*100)+' %':'–','Anteil der Einnahmen, der übrig blieb')}${tile('Gespart / angelegt',eur(sS),'Sparpläne, Bausparen, Wertpapiere')}${tile('Kapitalerträge',eur(sK),'separat, nicht in der Sparquote')}</div>
+  h+=`<section class="fsec"><h3>Einnahmen und Ausgaben ${Y==='alle'?'pro Jahr':Y}</h3><div class="ftiles">${tile('Einnahmen',eur(sI),'Gehalt, Mieteinnahmen, Sonstiges')}${tile('Ausgaben',eur(sO),'inkl. Beitrag WG-Konto')}${tile('Übrig',eur(sI-sO))}${tile('Sparquote',sI>0?Math.round((sI-sO)/sI*100)+' %':'–','Anteil der Einnahmen, der übrig blieb')}${tile('Gespart / angelegt (netto)',eur(sS),'Sparpläne, Bausparen, Wertpapiere, abzüglich Verkäufe')}${tile('Kapitalerträge',eur(sK),'separat, nicht in der Sparquote')}</div>
     <div class="flg"><span><i class="sw s1"></i>Einnahmen</span><span><i class="sw s2"></i>Ausgaben</span></div>
     ${barChart([{name:'Einnahmen',cls:'b1',vals:P.map(p=>p.i)},{name:'Ausgaben',cls:'b2',vals:P.map(p=>p.o)}],lab,{label:'Einnahmen und Ausgaben'})}
     ${table([Y==='alle'?'Jahr':'Monat','Einnahmen','Ausgaben','Übrig','Gespart','Kapitalerträge'],P.map((p,i)=>[lab[i],eur(p.i),eur(p.o),eur(p.i-p.o),eur(p.s),eur(p.k)]))}</section>`;
