@@ -136,7 +136,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 </section>
 
 <section id="p-kalender" hidden>
-  <div class="bar"><div class="f" style="min-width:220px"><label for="calSel">Kalender</label><select id="calSel"><option value="">Hauptkalender</option></select></div><button class="btn" id="calApprove" type="button" hidden>Kalender freigeben</button></div>
+  <div class="bar"><div class="f" style="min-width:220px"><label for="calSel">Kalender</label><select id="calSel"><option value="">Hauptkalender</option></select></div><button class="btn" id="calApprove" type="button" hidden>Mit Google verbinden</button></div>
   <form class="card" id="evForm" style="margin-bottom:16px">
     <h3>Termin eintragen</h3>
     <div class="map f" style="margin:0">
@@ -365,6 +365,7 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
+<script src="app-google.js"></script>
 <script src="app-supabase.js"></script>
 <script>
 {
@@ -772,7 +773,7 @@ function renderCals(list){
   $('calSel').value=calId;if($('calSel').value!==calId)$('calSel').value='';
   calName=$('calSel').selectedOptions[0]?.textContent||'';srcNote();renderPeople();
 }
-const CALM={server_not_connected:'Google Kalender ist für dich nicht verbunden. Verbinde ihn in claude.ai unter Einstellungen → Connectors.',needs_reauth:'Die Anmeldung bei Google Kalender ist abgelaufen. Verbinde ihn in claude.ai unter Einstellungen → Connectors neu.',selection_required:'Du hast mehrere Google-Kalender-Verbindungen. Wähle in Claude aus, welche die Seite nutzen soll.',not_in_manifest:'Der Kalender ist für diese Seite nicht freigegeben.',blocked_by_policy:'Der Kalender ist für diese Seite gerade nicht verfügbar.',approval_required:'Die Seite braucht deine Freigabe, um den Kalender zu lesen.',not_granted:'Der Kalender lässt sich nur anzeigen, wenn die Seite in Claude geöffnet ist.',capability_disabled:'Der Kalender ist in dieser Ansicht nicht verfügbar.',capability_removed:'Der Kalender ist in dieser Ansicht nicht verfügbar.',server_not_found:'Die Google-Kalender-Verbindung wurde nicht gefunden. Verbinde sie in claude.ai neu.'};
+const CALM={server_not_connected:'Google Kalender ist für dich nicht verbunden. Verbinde ihn in claude.ai unter Einstellungen → Connectors.',needs_reauth:'Die Anmeldung bei Google Kalender ist abgelaufen. Verbinde ihn in claude.ai unter Einstellungen → Connectors neu.',selection_required:'Du hast mehrere Google-Kalender-Verbindungen. Wähle in Claude aus, welche die Seite nutzen soll.',not_in_manifest:'Der Kalender ist für diese Seite nicht freigegeben.',blocked_by_policy:'Der Kalender ist für diese Seite gerade nicht verfügbar.',approval_required:'Verbinde dein Google-Konto, damit die Seite deine Termine lesen und eintragen kann. Die Anmeldung gilt etwa eine Stunde, danach tippst du einfach erneut auf „Mit Google verbinden“.',not_granted:'Der Kalender lässt sich nur anzeigen, wenn die Seite in Claude geöffnet ist.',capability_disabled:'Der Kalender ist in dieser Ansicht nicht verfügbar.',capability_removed:'Der Kalender ist in dieser Ansicht nicht verfügbar.',server_not_found:'Die Google-Kalender-Verbindung wurde nicht gefunden. Verbinde sie in claude.ai neu.'};
 function calErr(e){
   const c=e&&e.code;$('calApprove').hidden=c!=='approval_required';
   if(c==='held_export'||CALM[c]){$('calMsg').textContent=c==='held_export'?(e.message||'Der Kalender ist in dieser Ansicht nicht verfügbar.'):CALM[c];dropCal()}
@@ -815,7 +816,7 @@ $('evTag').addEventListener('change',evUi);$('evAll').addEventListener('change',
 $('evForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const msg=$('evMsg'),title=$('evTitle').value.trim(),d=$('evDate').value,tag=$('evTag').value;
-  if(!mcp){msg.textContent='Termine lassen sich nur eintragen, wenn die Seite in Claude geöffnet ist und Google Kalender verbunden ist.';return}
+  if(!mcp){msg.textContent='Die Verbindung zum Google Kalender wird noch eingerichtet.';return}
   const cus=$('evRep').value==='CUSTOM';
   if((!title&&!tag)||(!cus&&!d)){msg.textContent='Bitte Titel und Datum angeben.';return}
   if(cus&&!pkSel.size){msg.textContent='Bitte im Monatskalender mindestens einen Tag auswählen.';return}
@@ -845,7 +846,7 @@ $('evForm').addEventListener('submit',async e=>{
     try{await mcp.invalidate(GC,'list_events')}catch(x){}
   }catch(err){
     const c=err&&err.code;
-    msg.textContent=c==='tool_error'?'Google Kalender hat den Termin nicht angenommen: '+(err.message||'ohne Angabe von Gründen'):(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Unklar, ob der Termin angelegt wurde. Schau bitte im Kalender nach, bevor du es nochmal versuchst.':(c==='approval_required'?'Die Seite braucht deine Freigabe, um Termine einzutragen.':(CALM[c]||'Das hat nicht geklappt.'));
+    msg.textContent=c==='tool_error'?'Google Kalender hat den Termin nicht angenommen: '+(err.message||'ohne Angabe von Gründen'):(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Unklar, ob der Termin angelegt wurde. Schau bitte im Kalender nach, bevor du es nochmal versuchst.':(c==='approval_required'?'Bitte zuerst mit Google verbinden (Knopf oben im Reiter Kalender) und dann erneut speichern.':(CALM[c]||'Das hat nicht geklappt.'));
     if(done>=0){msg.textContent='Eingetragen: '+done+' von '+total+' Tagen. '+msg.textContent;try{await mcp.invalidate(GC,'list_events')}catch(x){}}
   }
   $('evSave').disabled=false;

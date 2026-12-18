@@ -1,0 +1,100 @@
+/* Google Kalender direkt im Browser (Google Identity Services + Calendar API).
+   Bietet dieselbe Schnittstelle wie claude.use('mcp'): watchTool, callTool, invalidate. */
+(()=>{
+  // Client-ID aus der Google Cloud Console (OAuth-Client, Typ Webanwendung). Leer = Kalender noch nicht eingerichtet.
+  const CLIENT_ID='';
+  const SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
+  const API='https://www.googleapis.com/calendar/v3';
+  const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
+  if(!CLIENT_ID){window.hhGoogle=null;return}
+
+  const KEY='hh-google-token';
+  let tok=null;try{tok=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){tok=null}
+  const valid=()=>tok&&tok.access_token&&tok.exp>Date.now()+60e3;
+  const err=(code,message)=>Object.assign(new Error(message||code),{code});
+
+  let gisP=null;
+  function gis(){
+    if(window.google?.accounts?.oauth2)return Promise.resolve();
+    if(!gisP)gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=res;s.onerror=()=>{gisP=null;rej(err('server_unavailable','Google-Anmeldung konnte nicht geladen werden.'))};document.head.appendChild(s)});
+    return gisP;
+  }
+  gis().catch(()=>{}); // vorladen, damit der Klick sofort das Google-Fenster öffnen kann
+
+  let client=null,waiting=null;
+  function getClient(){
+    if(client)return client;
+    client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,
+      callback:r=>{const w=waiting;waiting=null;if(!w)return;
+        if(r&&r.access_token){tok={access_token:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem(KEY,JSON.stringify(tok))}catch(e){}w.res();setTimeout(refreshAll,0)}
+        else w.rej(err('approval_required',r&&r.error))},
+      error_callback:e=>{const w=waiting;waiting=null;if(w)w.rej(err('approval_required',e&&e.type))}});
+    return client;
+  }
+  // Muss direkt aus einem Klick heraus aufgerufen werden (Pop-up).
+  function login(){
+    if(!window.google?.accounts?.oauth2)return gis().then(()=>{throw err('approval_required','Bitte noch einmal tippen.')});
+    return new Promise((res,rej)=>{waiting={res,rej};getClient().requestAccessToken({prompt:tok?'':'consent'})});
+  }
+
+  async function api(path,opt={}){
+    if(!valid())throw err('approval_required');
+    let r;
+    try{r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+tok.access_token,'Content-Type':'application/json',...(opt.headers||{})}})}
+    catch(e){throw err('server_unavailable','Google Kalender ist nicht erreichbar.')}
+    if(r.status===401){tok=null;try{localStorage.removeItem(KEY)}catch(e){}throw err('approval_required')}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw err(r.status>=500?'upstream_error':'tool_error',(j.error&&j.error.message)||('Fehler '+r.status));
+    return j;
+  }
+  const rfc=s=>{const d=new Date(s);return isNaN(d)?s:d.toISOString()};
+  const day=s=>String(s).slice(0,10);
+
+  const tools={
+    async list_calendars(){
+      const out=[];let pt='';
+      do{const j=await api('/users/me/calendarList?maxResults=250'+(pt?'&pageToken='+encodeURIComponent(pt):''));(j.items||[]).forEach(c=>out.push({id:c.id,summary:c.summaryOverride||c.summary||c.id,primary:!!c.primary,accessRole:c.accessRole}));pt=j.nextPageToken||''}while(pt);
+      return {calendars:out};
+    },
+    async list_events(i){
+      const cal=encodeURIComponent(i.calendarId||'primary');
+      const q=new URLSearchParams({timeMin:rfc(i.startTime),timeMax:rfc(i.endTime),singleEvents:'true',orderBy:'startTime',maxResults:String(Math.min(+i.pageSize||250,2500)),timeZone:TZ});
+      const out=[];let pt='';
+      do{if(pt)q.set('pageToken',pt);const j=await api('/calendars/'+cal+'/events?'+q);(j.items||[]).forEach(e=>out.push(e));pt=j.nextPageToken||''}while(pt&&out.length<2500);
+      return {events:out};
+    },
+    async create_event(i){
+      const cal=encodeURIComponent(i.calendarId||'primary');
+      const ev={summary:i.summary||''};
+      if(i.allDay){ev.start={date:day(i.startTime)};ev.end={date:day(i.endTime)}}
+      else{ev.start={dateTime:i.startTime,timeZone:TZ};ev.end={dateTime:i.endTime,timeZone:TZ}}
+      if(Array.isArray(i.recurrenceData)&&i.recurrenceData.length)ev.recurrence=i.recurrenceData;
+      if(i.description)ev.description=i.description;
+      return await api('/calendars/'+cal+'/events',{method:'POST',body:JSON.stringify(ev)});
+    }
+  };
+
+  async function run(tool,input){
+    const f=tools[tool];if(!f)throw err('not_in_manifest');
+    return {payload:await f(input||{}),cache:{storedAt:Date.now()}};
+  }
+
+  const watchers=new Set();
+  function fire(w){run(w.tool,w.input).then(result=>{if(w.on)w.cb({type:'data',result})},e=>{if(w.on)w.cb({type:'error',error:e})})}
+  function refreshAll(){watchers.forEach(fire)}
+
+  window.hhGoogle={
+    watchTool(server,tool,input,cb,opts){
+      const w={tool,input,cb,on:true};watchers.add(w);fire(w);
+      const ms=opts&&opts.refetchInterval;const t=ms?setInterval(()=>{if(valid())fire(w)},ms):null;
+      return ()=>{w.on=false;watchers.delete(w);if(t)clearInterval(t)};
+    },
+    callTool(server,tool,input){
+      // Ohne gültige Anmeldung zuerst das Google-Fenster öffnen (synchron im Klick).
+      if(!valid())return login().then(()=>run(tool,input));
+      return run(tool,input);
+    },
+    async invalidate(server,tool){watchers.forEach(w=>{if(!tool||w.tool===tool)fire(w)})},
+    signOut(){if(tok&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(tok.access_token,()=>{})}catch(e){}tok=null;try{localStorage.removeItem(KEY)}catch(e){}refreshAll()}
+  };
+})();

@@ -50,7 +50,7 @@
   };
 
   /* ---------- wie window.claude ---------- */
-  window.claude={use:async n=>{await ready;if(n==='db')return db;if(n==='assets')return assets;return null}};
+  window.claude={use:async n=>{await ready;if(n==='db')return db;if(n==='assets')return assets;if(n==='mcp')return window.hhGoogle||null;return null}};
 
   /* ---------- Anmeldung und Haushalt ---------- */
   const msg=t=>{$('authMsg').textContent=t};
@@ -74,5 +74,5 @@
   $('hhCreate').addEventListener('click',async()=>{const {error}=await sb.rpc('create_household',{p_name:$('hhName').value||'Haushalt'});if(error){msg(error.message);return}$('hhBox').hidden=true;afterLogin()});
   let started=false;
   sb.auth.onAuthStateChange((ev,session)=>{if(session&&!started){started=true;setTimeout(afterLogin,0)}if(ev==='SIGNED_OUT')location.reload()});
-  window.hhSignOut=()=>sb.auth.signOut();
+  window.hhSignOut=()=>{try{window.hhGoogle&&window.hhGoogle.signOut()}catch(e){}return sb.auth.signOut()};
 })();
