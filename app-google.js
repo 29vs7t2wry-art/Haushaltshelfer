@@ -2,7 +2,7 @@
    Bietet dieselbe Schnittstelle wie claude.use('mcp'): watchTool, callTool, invalidate. */
 (()=>{
   // Client-ID aus der Google Cloud Console (OAuth-Client, Typ Webanwendung). Leer = Kalender noch nicht eingerichtet.
-  const CLIENT_ID='';
+  const CLIENT_ID='396883346553-c9kq9j4kq8oi6mfor3r1idu566g0r9lj.apps.googleusercontent.com';
   const SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
   const API='https://www.googleapis.com/calendar/v3';
   const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
