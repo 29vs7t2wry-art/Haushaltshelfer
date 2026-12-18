@@ -16,6 +16,7 @@ button,select,input{font:inherit;color:inherit}
 button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#rdBody li.zh{list-style:none;margin:10px 0 2px -18px;font-weight:600}
 </style>
 </head>
 <body>
@@ -426,8 +427,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=14"></script>
-<script src="app-supabase.js?v=14"></script>
+<script src="app-google.js?v=15"></script>
+<script src="app-supabase.js?v=15"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -566,7 +567,7 @@ function shopList(){
     if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
     if(man)o.man.push(man);m.set(k,o)};
   for(let i=0;i<7;i++){const f=info(i);if(!f.persons)continue;const r=byId[rid(i)];
-    for(const [n,a,u,c] of r.z)add(n,a*(r.serv===null?1:f.persons),u,c)}
+    for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:f.persons),u,c)}
   for(const x of items){if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
   for(const o of m.values())o.c=o.c||'Sonstiges';
   return [...m.values()];
@@ -730,7 +731,7 @@ function fillRec(){
   $('rdSt').innerHTML=r.st==='neu'?`<div class="ai" style="margin:0 0 12px"><b>Noch nie gekocht.</b> Nach dem ersten Kochen kurz einschätzen:<div class="pick" style="margin:8px 0 0"><div class="f" style="margin:0"><label for="rdMin">Wie lange hat es gedauert? (Minuten)</label><input id="rdMin" type="number" min="1" step="5" inputmode="numeric" value="${r.t||''}"></div><button class="btn" type="button" data-rst="bekannt">Behalten</button><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button></div></div>`
     :r.st==='archiv'?`<div class="ai" style="margin:0 0 12px"><b>Archiviert.</b> Taucht nicht im Essensplan und in der Auswahl auf. <button class="btn ghost" type="button" data-rst="bekannt" style="margin-left:6px">Wieder aufnehmen</button></div>`
     :`<p style="margin:0 0 12px"><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button> <button class="btn ghost" type="button" data-rst="neu">Als „noch nie gekocht“ markieren</button></p>`;
-  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
+  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
 }
 function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
 function all(){renderWeek();renderShop();}
@@ -762,7 +763,7 @@ async function aiPlan(){
   let start=days.findIndex(d=>iso(d)>=todayIso);if(start<0)start=7;
   const tage=[];for(let i=start;i<7;i++){const f=info(i);tage.push({tag:i,wochentag:DN[i],personen:f.persons,gaeste:f.guests,wenig_zeit:f.quick,wochenende:f.weekend,termine:f.ev.map(e=>e.t),vorlieben:f.home.filter(m=>m.prefs.length||m.dislike).map(m=>({name:m.name,vorlieben:m.prefs.map(p=>PL[p]),mag_nicht:m.dislike}))})}
   if(!tage.length){msg.textContent='Diese Woche ist schon vorbei.';btn.disabled=false;btn.textContent='Plan mit Claude erstellen';return}
-  const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.map(z=>z[0]),...(r.st==='neu'?{neu:true}:{})}));
+  const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.filter(z=>z[5]!=='h').map(z=>z[0]),...(r.st==='neu'?{neu:true}:{})}));
   const bew=Object.values(ratings).filter(x=>x&&x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(x=>({datum:x.date,gericht:byId[x.r]?byId[x.r].n:x.r,bewertung:RV[String(x.v)]||'',grund:x.why||''}));
   const prompt=`Du planst die Abendessen für einen Haushalt für die unten genannten Tage. Antworte nur mit JSON, ohne weiteren Text.
 
@@ -1097,7 +1098,7 @@ $('rdSt').addEventListener('click',async e=>{const b=e.target.closest('[data-rst
   setRecipes(Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de')));
   $('rdMsg').textContent=st==='archiv'?'Archiviert.':st==='neu'?'Als „noch nie gekocht“ markiert.':was==='neu'?'Gespeichert, das Rezept bleibt in der Auswahl.':'Wieder in der Auswahl.'});
 $('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
-  for(const z of r.z){const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:Math.max(1,members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
+  for(const z of r.z){if(z[5]==='h')continue;const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:Math.max(1,members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
   renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
 $('rdPlan').addEventListener('click',()=>{const p=$('rdPick'),o=p.hidden;p.hidden=!o;$('rdPlan').setAttribute('aria-expanded',String(o));if(o)$('rdDate').focus()});
 $('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').value;if(!r)return;if(!d){$('rdMsg').textContent='Bitte ein Datum wählen.';return}
