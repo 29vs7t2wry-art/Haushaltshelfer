@@ -427,8 +427,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=15"></script>
-<script src="app-supabase.js?v=15"></script>
+<script src="app-google.js?v=16"></script>
+<script src="app-supabase.js?v=16"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -761,7 +761,7 @@ async function aiPlan(){
   const btn=$('aiPlan'),msg=$('aiMsg');if(!sample)return;
   btn.disabled=true;btn.textContent='Claude plant …';msg.textContent='';
   let start=days.findIndex(d=>iso(d)>=todayIso);if(start<0)start=7;
-  const tage=[];for(let i=start;i<7;i++){const f=info(i);tage.push({tag:i,wochentag:DN[i],personen:f.persons,gaeste:f.guests,wenig_zeit:f.quick,wochenende:f.weekend,termine:f.ev.map(e=>e.t),vorlieben:f.home.filter(m=>m.prefs.length||m.dislike).map(m=>({name:m.name,vorlieben:m.prefs.map(p=>PL[p]),mag_nicht:m.dislike}))})}
+  const tage=[];for(let i=start;i<7;i++){const f=info(i);tage.push({tag:i,wochentag:DN[i],personen:f.persons,gaeste:f.guests,wenig_zeit:f.quick,wochenende:f.weekend,termine:f.ev.filter(e=>e.typ!=='info').map(e=>e.t),vorlieben:f.home.filter(m=>m.prefs.length||m.dislike).map(m=>({name:m.name,vorlieben:m.prefs.map(p=>PL[p]),mag_nicht:m.dislike}))})}
   if(!tage.length){msg.textContent='Diese Woche ist schon vorbei.';btn.disabled=false;btn.textContent='Plan mit Claude erstellen';return}
   const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.filter(z=>z[5]!=='h').map(z=>z[0]),...(r.st==='neu'?{neu:true}:{})}));
   const bew=Object.values(ratings).filter(x=>x&&x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(x=>({datum:x.date,gericht:byId[x.r]?byId[x.r].n:x.r,bewertung:RV[String(x.v)]||'',grund:x.why||''}));
@@ -928,7 +928,7 @@ function renderCal(){
   $('cvJump').value=cvAt.getFullYear()+'-'+String(cvAt.getMonth()+1).padStart(2,'0');
   const [a,b]=cvRange();
   if(!mcp||!calLive){cvDraw([]);return}
-  const cals=[...new Set([...calIds,...members.map(m=>m.cal).filter(Boolean)])];
+  const cals=selCals();
   const key=c=>c+'|'+iso(a)+'|'+iso(b);
   const fresh=cals.every(c=>{const v=cvCache.get(key(c));return v&&Date.now()-v.at<300000});
   const draw=()=>cvDraw(cvItems(cals.map(c=>[c,(cvCache.get(key(c))||{}).ev||[]])));
@@ -960,10 +960,13 @@ function calErr(e){
   else $('calMsg').textContent='Der Kalender ist gerade nicht erreichbar.'+(calLive?' Angezeigt wird der letzte Stand.':'');
 }
 function calData(r){const p=pl(r&&r.payload);const list=p&&Array.isArray(p.events)?p.events:[];calAt=(r&&r.cache&&r.cache.storedAt)||Date.now();$('calMsg').textContent=list.length?'':'In dieser Woche stehen keine Termine im Kalender.';$('calApprove').hidden=true;calMain=list;applyCal(calMain)}
+function selCals(){const pri=(calList.find(c=>c&&c.primary)||{}).id;
+  const on=c=>calIds.includes(c)||(c===pri&&calIds.includes(''));
+  return [...new Set([...calIds,...members.map(m=>m.cal).filter(c=>c&&on(c)&&!(c===pri&&calIds.includes('')))])]}
 function watchCal(){
   if(!mcp)return;if(calUnsub)calUnsub();calUnsub=null;pUnsubs.forEach(u=>u());pUnsubs=[];pEvents={};
   calInput={startTime:iso(days[0])+'T00:00:00',endTime:iso(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+7))+'T00:00:00',orderBy:'startTime',pageSize:250};
-  const sel=calIds,list=[...new Set([...sel,...members.map(m=>m.cal).filter(Boolean)])];
+  const sel=calIds,list=selCals();
   $('calMsg').textContent=list.length?'Termine werden geladen …':'Kein Kalender ausgewählt.';
   if(!list.length){dropCal();return}
   for(const c of list){
