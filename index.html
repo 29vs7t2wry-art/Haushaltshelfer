@@ -139,7 +139,9 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 
 <section id="p-kalender" hidden>
   <div class="bar"><fieldset class="calpick"><legend>Kalender anzeigen</legend><div id="calChecks"><label class="it"><input type="checkbox" value="" checked><span>Hauptkalender</span></label></div></fieldset><button class="btn" id="calApprove" type="button" hidden>Mit Google verbinden</button><button class="btn ghost" id="calRelink" type="button" hidden>Google-Verbindung erneuern</button></div>
-  <form class="card" id="evForm" style="margin-bottom:16px">
+  <p class="none" id="calMsg" role="status" style="margin:0 0 12px">Verbindung zum Kalender wird hergestellt …</p>
+  <div class="days" id="calDays"></div>
+  <form class="card" id="evForm" style="margin-top:16px">
     <h3>Termin eintragen</h3>
     <div class="map f" style="margin:0">
       <div><label for="evCal">Eintragen in</label><select id="evCal"><option value="">Hauptkalender</option></select></div>
@@ -162,8 +164,6 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
     <div><button class="btn" type="submit" id="evSave">In Google Kalender eintragen</button></div>
     <p class="none" id="evMsg" role="status" style="margin:0">Der Termin landet im Kalender, den du bei „Eintragen in“ wählst. Das Kürzel für den Essensplan wird automatisch in den Titel geschrieben.</p>
   </form>
-  <p class="none" id="calMsg" role="status" style="margin:0 0 12px">Verbindung zum Kalender wird hergestellt …</p>
-  <div class="days" id="calDays"></div>
   <div class="card" style="margin-top:16px">
     <h3>So erkennt der Essensplan eure Termine</h3>
     <p class="none">Schreib ein Kürzel in eckigen oder runden Klammern in den Termintitel:</p>
