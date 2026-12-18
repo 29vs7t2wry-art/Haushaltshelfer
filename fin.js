@@ -155,7 +155,7 @@ function renderMine(all,accs){
   const inY=x=>Y==='alle'||x.r.d.startsWith(Y);
   /* Kontostände */
   const total=mAcc.reduce((s,a)=>s+(a.bal||0),0);
-  let h=`<div class="ftiles">${tile('Guthaben eigene Konten',eur(total),'ohne Depotwerte')}${mAcc.map(a=>tile(a.label,a.bal==null?'–':eur2(a.bal),'Stand '+fd(a.last))).join('')}</div>`;
+  let h=monthSec(all,accs,false)+`<div class="ftiles">${tile('Guthaben eigene Konten',eur(total),'ohne Depotwerte')}${mAcc.map(a=>tile(a.label,a.bal==null?'–':eur2(a.bal),'Stand '+fd(a.last))).join('')}</div>`;
   /* Vermögensverlauf */
   const months=monthRange(mine[0].d,mine[mine.length-1].d);const ev=monthEnd(mine,mAcc,months);
   h+=`<section class="fsec"><h3>Guthaben über die Zeit</h3><p class="fsub">Summe aller eigenen Konten am Monatsende (ohne Depotwerte).</p>${lineChart(ev.map(p=>({x:p.m,v:p.v})),{label:'Guthaben am Monatsende'})}${table(['Monat','Guthaben'],ev.slice().reverse().map(p=>[p.m,eur(p.v)]))}</section>`;
@@ -203,7 +203,7 @@ function renderWG(all,accs){
   const L=wg.filter(inY);
   const ppl=new Map();for(const r of L){if(contrib(r)||refund(r)){const n=r.party||'Unbekannt';ppl.set(n,(ppl.get(n)||0)+r.amt)}}
   const exp=L.filter(r=>!contrib(r)&&!refund(r));const sumE=-exp.reduce((s,r)=>s+r.amt,0),sumC=[...ppl.values()].reduce((s,v)=>s+v,0);
-  let h=`<div class="ftiles">${tile('Kontostand WG',a&&a.bal!=null?eur2(a.bal):'–',a?'Stand '+fd(a.last):'')}${tile('Einzahlungen '+(Y==='alle'?'gesamt':Y),eur(sumC))}${tile('Ausgaben '+(Y==='alle'?'gesamt':Y),eur(sumE),'Erstattungen abgezogen')}</div>`;
+  let h=monthSec(all,accs,true)+`<div class="ftiles">${tile('Kontostand WG',a&&a.bal!=null?eur2(a.bal):'–',a?'Stand '+fd(a.last):'')}${tile('Einzahlungen '+(Y==='alle'?'gesamt':Y),eur(sumC))}${tile('Ausgaben '+(Y==='alle'?'gesamt':Y),eur(sumE),'Erstattungen abgezogen')}</div>`;
   const pp=[...ppl].filter(([,v])=>Math.abs(v)>0.5).sort((a,b)=>b[1]-a[1]);
   h+=`<section class="fsec"><h3>Einzahlungen pro Person ${Y==='alle'?'(gesamt)':Y}</h3><p class="fsub">Daueraufträge und Überweisungen aufs WG-Konto, abzüglich Rückzahlungen.</p>${hbars(pp.slice(0,8).map(([n,v])=>({n,v:Math.max(0,v)})),sumC)}</section>`;
   /* Ausgaben pro Monat */
@@ -227,22 +227,57 @@ function monthEnd(list,accs,months){const by=new Map(accs.map(a=>[a.k,[]]));for(
 
 /* ---------- Verträge/Abos aus den Buchungen erkennen ---------- */
 const KMAP=[[/miete/i,'Miete'],[/strom/i,'Strom'],[/gas/i,'Gas'],[/internet|telefon/i,'Internet'],[/mobilfunk/i,'Handy'],[/serien|filme|musik|podcast|prime|in-app|streaming/i,'Streaming'],[/versicherung/i,'Versicherung'],[/sport|fitness|mitgliedschaft/i,'Fitness'],[/buecher|zeitung/i,'Zeitung']];
-function detect(list){
+function detect(list,all){
   const today=new Date().toISOString().slice(0,10),day=s=>Date.parse(s)/864e5,grp=new Map();
-  for(const r of list){if(r.amt>=0||r.umb||r.cat==='Sparen'||r.cat==='Essen & Trinken'||!r.party)continue;
-    const k=(r.owner==null?'wg|':'me|')+r.party.trim().toLowerCase();if(!grp.has(k))grp.set(k,[]);grp.get(k).push(r)}
+  const wgK=new Set(list.filter(r=>r.owner==null).map(r=>r.iban4));
+  for(const r of list){if(r.amt>=0||!r.party)continue;let t='fix';
+    if(r.owner!=null&&r.cp4&&wgK.has(r.cp4))t='wgb';else if(r.umb)continue;else if(r.cat==='Sparen')t='save';else if(r.cat==='Essen & Trinken')continue;
+    if(t!=='fix'&&!all)continue;
+    const k=t+'|'+r.iban4+'|'+(t==='wgb'?'':r.party.trim().toLowerCase())+(t==='save'?'|'+Math.round(-r.amt):'');if(!grp.has(k))grp.set(k,[]);grp.get(k).push(r)}
   const out=[];
-  for(const [k,l] of grp){if(l.length<2)continue;l.sort((a,b)=>a.d<b.d?-1:1);const last=l.slice(-6),gaps=[];for(let i=1;i<last.length;i++)gaps.push(day(last[i].d)-day(last[i-1].d));
+  for(const [k,l0] of grp){const t=k.split('|')[0];
+    let l=l0;if(t==='wgb'){const dauer=l0.filter(r=>/Dauerauftrag/.test(r.art||''));if(dauer.length>=3)l=dauer}
+    if(l.length<2)continue;l.sort((a,b)=>a.d<b.d?-1:1);
+    if(t==='wgb'){const m=new Map();for(const r of l){const mm=r.d.slice(0,7);m.set(mm,(m.get(mm)||0)-r.amt)}
+      const lr=l[l.length-1];if(day(today)-day(lr.d)>75)continue;const ms=[...m.keys()].sort().slice(-4,-1),v=ms.length?ms.reduce((s,x)=>s+m.get(x),0)/ms.length:-lr.amt;
+      out.push({key:k,type:t,name:'Beitrag WG-Konto',sub:'Daueraufträge ans WG-Konto (Ø letzte Monate)',kind:'Sonstiges',cost:v,int:1,last:lr.d,n:l.length,wg:false,iban4:lr.iban4,acc:lr.acc,dkb:false,late:false});continue}
+    const last=l.slice(-6),gaps=[];for(let i=1;i<last.length;i++)gaps.push(day(last[i].d)-day(last[i-1].d));
     const md=gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length/2)];
     const T=md>=25&&md<=35?1:md>=80&&md<=100?3:md>=340&&md<=390?12:0;if(!T)continue;if(T!==12&&l.length<3)continue;
     const vf=last.some(r=>r.vertrag),am=last.map(r=>-r.amt),mean=am.reduce((s,v)=>s+v,0)/am.length,cv=Math.sqrt(am.reduce((s,v)=>s+(v-mean)**2,0)/am.length)/Math.max(1,mean);
     if(!vf&&!(cv<0.05&&l.length>=(T===12?3:4)))continue;
     const lr=l[l.length-1],age=day(today)-day(lr.d);if(age>md*4+10)continue;const late=age>md*1.6+10;
-    const sub=nice(lr.sub||'');out.push({key:k,name:lr.party,sub,kind:(KMAP.find(([re])=>re.test(lr.sub||''))||[,'Sonstiges'])[1],cost:-lr.amt,int:T,last:lr.d,n:l.length,wg:lr.owner==null,dkb:vf,late});
+    const sub=nice(lr.sub||''),isin=t==='save'&&(String(lr.purpose||'').match(/ISIN\s*([A-Z]{2}[A-Z0-9]{10})/)||[])[1];out.push({key:k,type:t,name:isin?'Sparplan '+isin:(t==='save'&&/^abbuchung$/i.test(lr.party)?'Sparplan '+eur(-lr.amt):lr.party),sub,kind:(KMAP.find(([re])=>re.test(lr.sub||''))||[,'Sonstiges'])[1],cost:-lr.amt,int:T,last:lr.d,n:l.length,wg:lr.owner==null,iban4:lr.iban4,acc:lr.acc,dkb:vf,late});
   }
   return out.sort((a,b)=>b.cost/b.int-a.cost/a.int);
 }
-window.finContracts=async()=>{if(!rows)await load();return rows?detect(rows):null};
+/* ---------- Monatsübersicht ---------- */
+function monthSec(list,accs,wgView){
+  const det=detect(list,true).filter(c=>wgView?c.wg:!c.wg);
+  const fix=det.filter(c=>c.type!=='save'),sav=det.filter(c=>c.type==='save');
+  const now=new Date(),ms=[];for(let k=3;k>=1;k--){const d=new Date(now.getFullYear(),now.getMonth()-k,1);ms.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  const inM=r=>ms.includes(r.d.slice(0,7));let inc=0,out=0,one=0;
+  if(wgView){const contrib=r=>r.amt>0&&(r.umb||r.cat==='Sparen'||(r.cat==='Einnahmen'&&/Dauerauftrag|Ueberweisung/.test(r.art||'')));
+    for(const r of list){if(r.owner!=null||!inM(r))continue;if(contrib(r))inc+=r.amt;else if(r.amt<0&&r.umb)inc+=r.amt;else out-=r.amt}}
+  else for(const r of list){if(r.owner==null||!inM(r))continue;const c=classify(r,accs);if(!c)continue;if(c.kind==='in'){if(/Lohn|Gehalt|Miete/i.test(r.sub||''))inc+=r.amt;else one+=r.amt}else if(c.kind==='out'||c.kind==='wg')out-=r.amt}
+  inc/=3;out/=3;one/=3;
+  const F=fix.reduce((s,c)=>s+c.cost/c.int,0),S=sav.reduce((s,c)=>s+c.cost/c.int,0),V=Math.max(0,out-F),U=inc-F-S-V;
+  const lbl=k=>{const a=accs.find(x=>x.k===k);return a?a.label:'…'+k};
+  const by=new Map();for(const c of fix){if(!by.has(c.iban4))by.set(c.iban4,[]);by.get(c.iban4).push(c)}
+  const iv={1:'monatlich',3:'vierteljährlich',12:'jährlich'};
+  const row=c=>`<tr><td>${esc(c.name)}${c.late?' <small class="warn">läuft das noch?</small>':''}</td><td>${esc(c.sub)}</td><td>${esc(iv[c.int])}</td><td class="n">${esc(eur2(c.cost))}</td><td class="n">${esc(eur2(c.cost/c.int))}</td></tr>`;
+  const seg=[['Fixkosten',F,'b1'],['Sparraten',S,'b3'],['Variable Ausgaben',V,'b2'],['Übrig',Math.max(0,U),'b4']],tot=Math.max(1,seg.reduce((s,x)=>s+x[1],0));
+  const mlab=ms.map(m=>MN[+m.slice(5)-1]).join(', ');
+  return `<section class="fsec"><h3>Monatsübersicht</h3><p class="fsub">${wgView?'Einzahlungen':'Einnahmen'} und Ausgaben als Durchschnitt der letzten drei vollen Monate (${esc(mlab)}). Fixkosten sind die erkannten Verträge und Abos, umgerechnet auf einen Monat.</p>
+  <div class="ftiles">${tile(wgView?'Einzahlungen Ø':'Regelmäßige Einnahmen Ø',eur(inc),wgView?'pro Monat':'Gehalt und Mieteinnahmen pro Monat')}${tile('Fixkosten',eur(F),fix.length+' Verträge/Abos')}${sav.length?tile('Sparraten',eur(S),'feste Sparpläne'):''}${tile('Variable Ausgaben Ø',eur(V),'alles außer Fixkosten')}${tile('Übrig pro Monat',eur(U),U<0?'mehr ausgegeben als eingenommen':'')}</div>
+  <div class="stk" role="img" aria-label="Aufteilung pro Monat">${seg.filter(x=>x[1]>0.5).map(x=>`<i class="${x[2]}" style="flex:${x[1]/tot}" data-tip="${esc(x[0]+': '+eur(x[1])+' ('+Math.round(x[1]/tot*100)+' %)')}"></i>`).join('')}</div>
+  <div class="flg">${seg.filter(x=>x[1]>0.5).map(x=>`<span><i class="sw ${x[2].replace('b','s')}"></i>${esc(x[0])} ${esc(eur(x[1]))}</span>`).join('')}</div>
+  ${[...by].map(([k,l])=>`<h4 class="fh4">Fixkosten ${esc(lbl(k))}: ${esc(eur(l.reduce((s,c)=>s+c.cost/c.int,0)))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`).join('')}
+  ${sav.length?`<h4 class="fh4">Sparraten: ${esc(eur(S))} pro Monat</h4><div class="tw"><table><thead><tr><th>Empfänger</th><th>Kategorie</th><th>Turnus</th><th class="n">Betrag</th><th class="n">pro Monat</th></tr></thead><tbody>${sav.map(row).join('')}</tbody></table></div>`:''}
+  ${!wgView&&one>0.5?`<p class="fsub">Nicht eingerechnet: sonstige, meist einmalige Einnahmen von zusammen ${esc(eur(one*3))} in diesen drei Monaten.</p>`:''}
+  </section>`;
+}
+window.finContracts=async()=>{if(!rows)await load();return rows?detect(rows,false):null};
 
 /* ---------- Rahmen ---------- */
 function render(){
