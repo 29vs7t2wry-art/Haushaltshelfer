@@ -52,8 +52,8 @@
 
   /* ---------- Claude über Supabase (Edge Function claude-plan) ---------- */
   const ce=(code,message,extra)=>Object.assign(new Error(message||code),{code},extra||{});
-  const claudeSample={async json(prompt){
-    let r;try{r=await window.hhFn('claude-plan',{prompt})}catch(e){throw ce('server_unavailable')}
+  const claudeSample={async json(prompt,opt){
+    let r;try{r=await window.hhFn('claude-plan',{prompt,model:opt&&opt.model})}catch(e){throw ce('server_unavailable')}
     if(r.status!==200){const c=r.body&&r.body.error;throw ce(c==='rate_limited'?'rate_limited':c||'server_error',(r.body&&r.body.detail)||'',{status:r.status})}
     const t=String(r.body.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
     let o;try{o=JSON.parse(a>=0&&b>a?t.slice(a,b+1):t)}catch(e){throw ce('bad_output')}

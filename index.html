@@ -144,7 +144,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 <section id="p-woche">
   <div class="bar">
     <span id="status">Wird geladen …</span>
-    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><button class="btn ghost" id="reset">Vorschläge neu berechnen</button></span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><select id="aiModel" aria-label="Claude-Modell" hidden style="min-height:44px;border-radius:12px;padding:0 10px"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select><button class="btn ghost" id="reset">Vorschläge neu berechnen</button></span>
   </div>
   <div class="ai" id="aiBox" hidden><b>Was Claude über euren Geschmack weiß:</b> <span id="aiProfile"></span></div>
   <p class="none" id="aiMsg" role="status" style="margin:0 0 12px"></p>
@@ -426,8 +426,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=12"></script>
-<script src="app-supabase.js?v=12"></script>
+<script src="app-google.js?v=13"></script>
+<script src="app-supabase.js?v=13"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -763,7 +763,7 @@ Bewertungen (neueste zuerst): ${bew.length?JSON.stringify(bew):'noch keine'}
 Antwortformat:
 {"tage":[{"tag":<Zahl aus Tage>,"rezept":"<id>","grund":"<ein kurzer Satz auf Deutsch>"}],"profil":"<Geschmacksprofil des Haushalts in höchstens 4 kurzen Sätzen, nur aus den Bewertungen abgeleitet; ohne Bewertungen: noch keine Bewertungen>"}`;
   try{
-    const res=await sample.json(prompt,{modelTier:'default'});
+    const res=await sample.json(prompt,{modelTier:'default',model:$('aiModel').value});
     let n=0;
     for(const t of (res&&Array.isArray(res.tage)?res.tage:[])){
       const i=+t.tag;if(!(i>=start&&i<7)||!byId[t.rezept])continue;
@@ -773,7 +773,7 @@ Antwortformat:
     if(res&&typeof res.profil==='string'&&res.profil.trim()){profile=res.profil.trim().slice(0,800);renderProfile();if(db)save('profile/main',{text:profile,ts:Date.now()});else ls.set('profile',profile)}
     all();
     const k=res&&res._kosten;
-    msg.textContent=(n?'Claude hat '+n+(n===1?' Tag':' Tage')+' geplant. Die Einkaufsliste ist angepasst.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.')+(k&&k.usd!=null?' Kosten dieser Anfrage: ca. '+(k.usd*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' US-Cent ('+k.inTok+' Tokens Eingabe, '+k.outTok+' Tokens Antwort).':'');
+    msg.textContent=(n?'Claude hat '+n+(n===1?' Tag':' Tage')+' geplant. Die Einkaufsliste ist angepasst.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.')+(k&&k.usd!=null?' Modell: '+String(k.model||'').replace('claude-','').replace(/-(\d)-(\d)$/,' $1.$2')+'. Kosten dieser Anfrage: ca. '+(k.usd*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' US-Cent ('+k.inTok+' Tokens Eingabe, '+k.outTok+' Tokens Antwort).':'');
   }catch(e){
     if(e&&e.code==='not_granted'){btn.hidden=true;msg.textContent='Claude darf auf dieser Seite gerade nicht gefragt werden.'}
     else if(e&&e.code==='rate_limited')msg.textContent='Claude ist gerade ausgelastet. Versuch es in ein paar Minuten nochmal.';
@@ -819,7 +819,7 @@ $('offForm').addEventListener('submit',e=>{e.preventDefault();const name=$('oNam
 $('offers').addEventListener('click',e=>{const b=e.target.closest('[data-odel]');if(!b)return;offers=offers.filter(x=>x.id!==b.dataset.odel);ls.set('offers',offers);renderStrom()});
 
 renderRecs();all();renderTodos();renderBudget(true);renderContracts();renderStrom();renderProfile();
-(async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}if(sample)$('aiPlan').hidden=false})();
+(async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}if(sample){$('aiPlan').hidden=false;$('aiModel').hidden=false;const mv=ls.get('aimodel','claude-opus-5-5');$('aiModel').value=mv;if($('aiModel').value!==mv)$('aiModel').value='claude-opus-5-5';$('aiModel').addEventListener('change',()=>ls.set('aimodel',$('aiModel').value))}})();
 
 /* ---------- Kalender (Google) ---------- */
 let mcp=null,calUnsub=null,calsUnsub=null,calName='',calAt=0,calInput=null,calMain=[],calList=[],pUnsubs=[],pEvents={};
