@@ -429,6 +429,14 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 .recd ul,.recd ol{padding-left:20px;margin:6px 0 12px}
 .recd h3{font-size:16px;margin:12px 0 4px}
 .recd a{color:var(--hd);font-weight:600}
+.im .seg{display:flex;flex-wrap:wrap;gap:6px;border:0;border-radius:0;overflow:visible;margin:4px 0 14px}.im .seg button{padding:0 14px;border:1px solid var(--line);border-radius:99px}
+.im .impane .btn{margin-top:4px}.im textarea{width:100%;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px;resize:vertical}
+.im .imm{max-width:280px;margin-top:14px}#imMsg{margin:12px 0}
+.imr{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px}
+.imr input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--pri)}.imr label{flex:1;cursor:pointer}
+.imr b{display:block;font-size:15px}.imr small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.imr small.w{color:var(--acc)}
+.imr img{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:var(--pri2)}
+.imfoot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;background:var(--card);padding:10px 0 0}
 .rec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .rec h3{font-size:17px;margin-bottom:6px}
 .rec p{margin:0 0 8px;font-size:14px;color:var(--mut)}
@@ -443,11 +451,27 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
   <div class="bar">
     <div class="f" style="flex:0 1 200px"><label for="recF">Anzeigen</label><select id="recF"><option value="aktiv">Aktive Rezepte</option><option value="neu">Noch nie gekocht</option><option value="archiv">Archiv</option><option value="alle">Alle</option></select></div>
     <div class="f" style="flex:1 1 240px"><label for="recQ">Rezept suchen</label><input id="recQ" type="search" autocomplete="off" placeholder="z. B. Curry oder Kürbis"></div>
-    <label class="btn ghost" style="display:inline-flex;align-items:center;align-self:end">Rezepte importieren<input type="file" id="recFile" accept=".json,application/json" hidden></label>
+    <button class="btn ghost" type="button" id="imOpen" style="align-self:end">Rezepte importieren</button>
   </div>
   <p class="none" id="recInfo"></p>
   <p class="none" id="recMsg" role="status" style="margin:0 0 12px"></p>
   <div class="recs" id="recs"></div>
+  <dialog class="recd im" id="imD" aria-labelledby="imT">
+    <button class="ib close" type="button" id="imClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="in">
+      <h2 id="imT">Rezepte importieren</h2>
+      <div class="seg" id="imMode" role="group" aria-label="Woher kommen die Rezepte?"><button type="button" data-im="pdf" aria-pressed="true">PDF</button><button type="button" data-im="url" aria-pressed="false">Link</button><button type="button" data-im="text" aria-pressed="false">Text</button><button type="button" data-im="foto" aria-pressed="false">Fotos</button><button type="button" data-im="json" aria-pressed="false">Körbchen</button></div>
+      <div class="impane" data-pane="pdf"><p class="meta">Ein Kochbuch oder E-Book als PDF. Claude findet die einzelnen Rezepte und legt sie getrennt an. Die erste Seite jedes Rezepts wird als Bild gespeichert.</p><div class="f"><label for="imPdf">PDF-Datei</label><input type="file" id="imPdf" accept="application/pdf,.pdf"></div></div>
+      <div class="impane" data-pane="url" hidden><p class="meta">Link zu einer Rezeptseite. Viele Seiten liefern das Rezept fertig aufbereitet, dann braucht Claude nur die Zutaten zu sortieren.</p><div class="f"><label for="imUrl">Link</label><input type="url" id="imUrl" placeholder="https://…" autocomplete="off"></div><button class="btn" type="button" id="imUrlGo">Rezept laden</button></div>
+      <div class="impane" data-pane="text" hidden><p class="meta">Rezepttext aus einer Mail, Notiz oder Nachricht einfügen. Mehrere Rezepte auf einmal gehen auch.</p><div class="f"><label for="imText">Text</label><textarea id="imText" rows="8"></textarea></div><button class="btn" type="button" id="imTextGo">Rezepte erkennen</button></div>
+      <div class="impane" data-pane="foto" hidden><p class="meta">Fotos von Kochbuchseiten oder Screenshots, bis zu 6 Bilder. Bilder eines Rezepts zusammen auswählen.</p><div class="f"><label for="imImg">Fotos</label><input type="file" id="imImg" accept="image/*" multiple></div><button class="btn" type="button" id="imImgGo">Fotos auslesen</button></div>
+      <div class="impane" data-pane="json" hidden><p class="meta">Exportdatei aus der Körbchen-App (JSON).</p><div class="f"><label for="recFile">Körbchen-Datei</label><input type="file" id="recFile" accept=".json,application/json"></div></div>
+      <div class="f imm" id="imModelBox"><label for="imModel">Claude-Modell</label><select id="imModel"><option value="claude-sonnet-5-5">Sonnet 5.5 (empfohlen)</option><option value="claude-opus-5-5">Opus 5.5 (gründlicher, teurer)</option><option value="claude-haiku-5-5">Haiku 5.5 (am günstigsten)</option></select></div>
+      <p class="none" id="imMsg" role="status" aria-live="polite"></p>
+      <div id="imList"></div>
+      <div class="imfoot" id="imFoot" hidden><button class="btn" type="button" id="imSave">Ausgewählte übernehmen</button><span class="none" id="imCost"></span></div>
+    </div>
+  </dialog>
   <dialog class="recd" id="recD" aria-labelledby="rdT">
     <button class="ib close" type="button" id="rdClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <img class="hero" id="rdImg" alt="" hidden>
@@ -1393,8 +1417,10 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   db.collection('members').onSnapshot(s=>{const arr=s.docs.map(d=>d.data()).filter(v=>v&&v.id).map(cleanM).filter(v=>v.id).sort((a,b)=>a.ts-b.ts);if(arr.length){memDb=true;const k0=members.map(m=>m.cal).join('|');members=arr;membersChanged(k0!==members.map(m=>m.cal).join('|'))}},()=>{});
   db.collection('recipes').onSnapshot(s=>{RD={};s.docs.forEach(d=>{const v=d.data();if(v&&v.id&&Array.isArray(v.z))RD[v.id]={...v,tags:Array.isArray(v.tags)?v.tags:[]}});const arr=Object.values(RD).sort((a,b)=>a.n.localeCompare(b.n,'de'));setRecipes(arr.length?arr:SAMPLE_R)},()=>{});
 })();
+window.hhRec={get RD(){return RD},get db(){return db},catGuess,uid};
 }
 </script>
+<script src="recipe-import.js?v=1"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addText,#todoText,#todoList,#todoWho,#todoDue,#cName,#cKind,#cProv,#cCost,#cInt,#cEnd,#cNotice,#oName,#oAp,#oGp,#oBonus,#evTitle,#evDate,#evFrom,#evEndDate,#evTo,#evTag,#evN,#evAll,#evRep,#evUntil,#pName,#pColor').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
