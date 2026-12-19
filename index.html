@@ -87,6 +87,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button role="tab" id="t-finanzen" aria-selected="false">Finanzen</button>
       <button role="tab" id="t-vertraege" aria-selected="false">Verträge</button>
       <button role="tab" id="t-rezepte" aria-selected="false">Rezepte</button>
+      <button role="tab" id="t-baby" aria-selected="false">Baby</button>
       <button role="tab" id="t-personen" aria-selected="false">Personen</button>
     </nav>
   </div>
@@ -311,6 +312,15 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 .links a{color:var(--hd);font-weight:600}
 </style>
 <style>
+#p-baby .bnav{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:center}#p-baby .bnav b{display:block;font-size:24px}#p-baby .bnav small{display:block;color:var(--mut);font-size:13px}
+#p-baby .bprog{height:10px;border-radius:6px;background:var(--pri2);overflow:hidden;margin-top:12px}#p-baby .bprog i{display:block;height:100%;background:var(--pri);border-radius:6px}
+#p-baby .btiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0}#p-baby .btile{background:var(--pri2);border-radius:12px;padding:10px 12px}#p-baby .btile small{display:block;color:var(--mut);font-size:12px}#p-baby .btile b{font-size:18px}
+#p-baby .bhl{margin:8px 0 0}#p-baby .bhl.tip{color:var(--mut)}
+#p-baby .bcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 16px}#p-baby .bcols .card,#p-baby>div>.card{margin-top:16px}#p-baby ul{margin:0;padding-left:18px}#p-baby li{margin:4px 0}
+#p-baby .bgrp{margin-top:14px}#p-baby .bgrp h4{margin:0 0 4px;font-size:15px}#p-baby .bgrp h4 small{font-weight:400;color:var(--mut)}
+#p-baby .bck{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}#p-baby .bck .it{flex:1;border:0}#p-baby .bck .it small{display:block;color:var(--mut);font-size:13px}#p-baby .bck.dn span{text-decoration:line-through;color:var(--mut)}
+#p-baby .bdue{font-size:12px;white-space:nowrap;color:var(--mut)}#p-baby .bck.soon .bdue{color:var(--ink);font-weight:600}#p-baby .bck.late .bdue{color:light-dark(#b3261e,#ff8a80);font-weight:600}
+#p-baby .bad{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#p-baby .bad input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:var(--card);color:inherit}#p-baby #bAddT{flex:1 1 200px}
 #p-finanzen{--f1:light-dark(#257de0,#338ced);--f2:light-dark(#f47230,#e76624);--f3:light-dark(#00b894,#00a888);--f4:light-dark(#f2a600,#d28e05);--fgr:light-dark(#ece4ea,#33262f)}
 .fsec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0;display:flex;flex-direction:column;gap:8px}
 .fsec h3{color:var(--hd)}.fsub{color:var(--mut);font-size:14px;margin:0}
@@ -348,6 +358,10 @@ svg.fc{width:100%;height:auto;display:block}
     <div class="fimp"><label class="btn ghost" for="finFile" style="display:inline-flex;align-items:center">Excel-Datei wählen</label><input type="file" id="finFile" accept=".xlsx" style="position:absolute;opacity:0;width:1px;height:1px"><span id="finMsg" class="fsub" role="status"></span></div>
   </div>
   <div id="finBody"></div>
+</section>
+<section id="p-baby" hidden>
+  <div class="card"><div class="bar" style="margin:0"><h3 style="margin:0">Schwangerschaft</h3><span class="f" style="margin:0;display:flex;align-items:center;gap:8px"><label for="bEt" style="margin:0">Errechneter Termin (ET)</label><input type="date" id="bEt" style="min-height:40px"></span></div><p class="fsub" id="bMsg" role="status" style="margin:4px 0 0"></p></div>
+  <div id="babyBody"></div>
 </section>
 <section id="p-vertraege" hidden>
   <div class="kpis" id="ctKpis"></div>
@@ -478,6 +492,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 <script src="app-google.js?v=20"></script>
 <script src="app-supabase.js?v=19"></script>
 <script src="fin.js?v=25"></script>
+<script src="baby-weeks.js?v=1"></script>
+<script src="baby.js?v=1"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -812,8 +828,8 @@ function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=tru
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
-const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
+const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','baby','personen'];
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
