@@ -581,7 +581,7 @@ function why(f,r){
   return a.join(' · ')+(r.t?' · '+r.t+' Min.':'');
 }
 function optsHtml(i,d){const k=iso(d),o=(aiOpts[k]||[]).filter(x=>byId[x.r]);if(!o.length)return '';
-  return `<div class="opts"><span class="ol">${pend(i)?'Claude schlägt vor, bitte eins wählen:':'Vorschläge von Claude:'}</span>${o.map((x,j)=>{const r=byId[x.r],on=plan[k]===x.r;return `<button type="button" class="opt" data-opt="${k}" data-oj="${j}" aria-pressed="${on}"><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${x.why?' · '+esc(x.why):''}</small></button>`}).join('')}</div>`}
+  return `<div class="opts"><span class="ol">${(o[0].src==='auto'?(pend(i)?'Vorschläge, bitte eins wählen:':'Vorschläge:'):(pend(i)?'Claude schlägt vor, bitte eins wählen:':'Vorschläge von Claude:'))}</span>${o.map((x,j)=>{const r=byId[x.r],on=plan[k]===x.r;return `<button type="button" class="opt" data-opt="${k}" data-oj="${j}" aria-pressed="${on}"><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${x.why?' · '+esc(x.why):''}</small></button>`}).join('')}</div>`}
 function renderWeek(){
   $('days').innerHTML=days.map((d,i)=>{
     const f=info(i),r=byId[rid(i)],own=!!plan[iso(d)];
@@ -826,11 +826,33 @@ $('days').addEventListener('change',e=>{
   const w=e.target.closest('select[data-rwhy]');
   if(w){const k=w.dataset.rwhy;if(ratings[k]){ratings[k]={...ratings[k],why:w.value,ts:Date.now()};saveRating(k)}return}
   const s=e.target.closest('select[data-i]');if(!s||!s.value)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,aiOpts[d]?{date:d,r:s.value,opts:aiOpts[d]}:{date:d,r:s.value})});
-$('days').addEventListener('click',e=>{const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]});return}
+$('days').addEventListener('click',e=>{const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
   const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
   ratings[k]={date:k,r,v:+b.dataset.v,why:old&&old.r===r?old.why||'':'',ts:Date.now()};saveRating(k)});
 function saveRating(k){renderWeek();if(db)save('ratings/'+k,ratings[k]);else ls.set('ratings',ratings)}
-$('reset').addEventListener('click',()=>{days.forEach(d=>{const k=iso(d);if(plan[k]||aiOpts[k]){delete plan[k];delete aiWhy[k];delete aiBy[k];delete aiOpts[k];save('plan/'+k,{date:k,r:''})}});all()});
+/* Drei Vorschläge pro Tag nach festen Regeln (ohne Claude), kein Gericht doppelt in der Woche */
+function autoOpts(){
+  const used=new Set(),out=[];
+  for(let i=0;i<7;i++){
+    const f=info(i);if(!f.persons||iso(days[i])<todayIso){out.push([]);continue}
+    const A=act();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
+    const okp=c.filter(r=>f.home.every(m=>fits(r,m)));if(okp.length>=3)c=okp;else c=[...okp,...c.filter(r=>!okp.includes(r))];
+    if(!f.quick&&!f.weekend)c.sort((a,b)=>(a.t??999)-(b.t??999));
+    if(f.weekend)c.sort((a,b)=>(b.t??0)-(a.t??0));
+    /* nicht jede Woche dieselben drei: aus den ersten Kandidaten zufällig ziehen, höchstens ein neues Rezept */
+    const pool=c.slice(0,Math.max(6,Math.min(12,c.length))),pick=[];let neu=0;
+    while(pool.length&&pick.length<3){const r=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(r.st==='neu'){if(neu)continue;neu++}pick.push(r)}
+    for(const r of c){if(pick.length>=3)break;if(!pick.includes(r)&&r.st!=='neu')pick.push(r)}
+    /* zu wenige Rezepte: Gerichte von anderen Tagen wiederverwenden */
+    for(const r of act()){if(pick.length>=3)break;if(!pick.includes(r)&&r.st!=='neu'&&(!f.quick||(r.t!=null&&r.t<=30)))pick.push(r)}
+    pick.forEach(r=>used.add(r.id));out.push(pick.map(r=>({r:r.id,why:why(f,r).replace(/ · \d+ Min\.$/,''),src:'auto'})));
+  }
+  return out;
+}
+$('reset').addEventListener('click',()=>{const o=autoOpts();days.forEach((d,i)=>{const k=iso(d);
+  if(k<todayIso)return;
+  delete plan[k];delete aiWhy[k];delete aiBy[k];
+  if(o[i].length){aiOpts[k]=o[i];save('plan/'+k,{date:k,r:'',opts:o[i]})}else{delete aiOpts[k];save('plan/'+k,{date:k,r:''})}});all()});
 
 /* ---------- Plan mit Claude ---------- */
 async function aiPlan(){
@@ -1342,7 +1364,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
   if(!db)return;
   $('status').textContent='Gemeinsam gespeichert: alle im Haushalt sehen denselben Plan';
-  db.collection('plan').onSnapshot(s=>{plan={};aiWhy={};aiBy={};aiOpts={};s.docs.forEach(d=>{const v=d.data();if(!v)return;if(Array.isArray(v.opts)&&v.opts.length)aiOpts[v.date]=v.opts.filter(x=>x&&x.r).slice(0,3).map(x=>({r:String(x.r),why:String(x.why||'')}));if(v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
+  db.collection('plan').onSnapshot(s=>{plan={};aiWhy={};aiBy={};aiOpts={};s.docs.forEach(d=>{const v=d.data();if(!v)return;if(Array.isArray(v.opts)&&v.opts.length)aiOpts[v.date]=v.opts.filter(x=>x&&x.r).slice(0,3).map(x=>({r:String(x.r),why:String(x.why||''),...(x.src==='auto'?{src:'auto'}:{})}));if(v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
   db.collection('ratings').onSnapshot(s=>{const loc=ratings;ratings={};s.docs.forEach(d=>{const v=d.data();if(v&&v.date)ratings[v.date]={...v}});
     if(!s.metadata?.fromCache)for(const k in loc)if(!ratings[k]){ratings[k]=loc[k];save('ratings/'+k,loc[k])}
     renderWeek()},()=>{});
