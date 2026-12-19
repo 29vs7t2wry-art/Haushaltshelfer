@@ -114,6 +114,9 @@ button.ev{width:100%;text-align:left;background:none;border:0;padding:4px 2px;ma
 .meal label,.f label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:6px 10px}
 .why{font-size:13px;color:var(--mut);margin-top:6px}
+.opts{display:grid;gap:6px;margin-bottom:10px}.opts .ol{font-size:13px;color:var(--mut)}
+.opt{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;min-height:44px}
+.opt small{display:block;font-size:12px;color:var(--mut);margin-top:2px}.opt[aria-pressed=true]{border:2px solid var(--pri);background:var(--card)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--acc);color:#fff}
 .tag.soft{background:var(--pri2);color:var(--ink)}
 .rate{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px}
@@ -446,7 +449,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
       <div id="rdBody"></div>
     </div>
   </dialog>
-  <p class="note">Importierte Rezepte werden gemeinsam gespeichert. Die Supermarkt-Bereiche der Zutaten schätzt der Helfer anhand des Namens. Fehlt bei einem Rezept die Portionszahl, kommt die Rezeptmenge ohne Hochrechnen auf die Einkaufsliste.</p>
+  <p class="note">Importierte Rezepte werden gemeinsam gespeichert. Die Supermarkt-Bereiche der Zutaten schätzt der Helfer anhand des Namens. Mengen werden für mindestens 4 Portionen berechnet, damit Reste fürs Mittagessen am nächsten Tag bleiben. Fehlt bei einem Rezept die Portionszahl, kommt die Rezeptmenge ohne Hochrechnen auf die Einkaufsliste.</p>
 </section>
 
 <section id="p-personen" hidden>
@@ -533,11 +536,11 @@ function renderWho(){$('who').innerHTML=members.map(m=>`<span><i class="dot" sty
 renderWho();
 
 let plan={},checks={},items=[],todos=[],contracts=[],db=null;
-let aiWhy={},aiBy={},ratings=ls.get('ratings',{}),profile=ls.get('profile',''),sample=null;
+let aiWhy={},aiBy={},aiOpts={},ratings=ls.get('ratings',{}),profile=ls.get('profile',''),sample=null;
 const RV={'1':'Gut','0':'Geht so','-1':'Nicht nochmal'};
 const WHY=['lecker','gern öfter','zu aufwendig','zu wenig','zu viel','nicht satt geworden','schmeckte nicht'];
 function rateHtml(i,d){
-  const k=iso(d);if(k>todayIso||!info(i).persons)return '';
+  const k=iso(d);if(k>todayIso||!info(i).persons||pend(i))return '';
   const rt=ratings[k];const cur=rt&&rt.r===rid(i)?rt:null;
   return `<div class="rate"><span>Wie war's?</span>${['1','0','-1'].map(v=>`<button type="button" data-rate="${k}" data-ri="${i}" data-v="${v}" aria-pressed="${cur&&String(cur.v)===v}">${RV[v]}</button>`).join('')}${cur?`<select data-rwhy="${k}" aria-label="Grund"><option value="">Grund (optional)</option>${WHY.map(w=>`<option${cur.why===w?' selected':''}>${esc(w)}</option>`).join('')}</select>`:''}</div>`;
 }
@@ -564,6 +567,8 @@ function auto(){
   return out;
 }
 let autoPlan=auto();
+const BASE=4,portions=n=>Math.max(BASE,n||0);
+const pend=i=>{const k=iso(days[i]);return !!(aiOpts[k]&&aiOpts[k].length&&!plan[k])};
 const rid=i=>{const p=plan[iso(days[i])];return p&&byId[p]?p:autoPlan[i]};
 function why(f,r){
   if(f.persons===0)return 'Niemand zu Hause';
@@ -575,6 +580,8 @@ function why(f,r){
   if(pr.length)a.push(f.home.every(m=>fits(r,m))?'passt zu: '+pr.join(', '):'passt nicht zu allen Vorlieben');
   return a.join(' · ')+(r.t?' · '+r.t+' Min.':'');
 }
+function optsHtml(i,d){const k=iso(d),o=(aiOpts[k]||[]).filter(x=>byId[x.r]);if(!o.length)return '';
+  return `<div class="opts"><span class="ol">${pend(i)?'Claude schlägt vor, bitte eins wählen:':'Vorschläge von Claude:'}</span>${o.map((x,j)=>{const r=byId[x.r],on=plan[k]===x.r;return `<button type="button" class="opt" data-opt="${k}" data-oj="${j}" aria-pressed="${on}"><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${x.why?' · '+esc(x.why):''}</small></button>`}).join('')}</div>`}
 function renderWeek(){
   $('days').innerHTML=days.map((d,i)=>{
     const f=info(i),r=byId[rid(i)],own=!!plan[iso(d)];
@@ -582,9 +589,9 @@ function renderWeek(){
     const home=members.map(m=>`<i class="dot${f.away.has(m.id)?' off':''}" style="background:${m.c}" title="${esc(m.name)}">${esc(m.name[0])}</i>`).join('');
     return `<article class="day${iso(d)===todayIso?' today':''}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs}
       <div class="home">Beim Essen: ${home}${f.guests?` <span class="tag">+${f.guests}</span>`:''}</div>
-      <div class="meal"><label for="m${i}">Abendessen${own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)'}</label>
-      <select id="m${i}" data-i="${i}">${R.filter(x=>x.st!=='archiv'||x.id===r.id).map(x=>`<option value="${x.id}"${x.id===r.id?' selected':''}>${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select>
-      <div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>${rateHtml(i,d)}</div></article>`;
+      <div class="meal">${optsHtml(i,d)}<label for="m${i}">${pend(i)?'Oder selbst wählen':'Abendessen'+(own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)')}</label>
+      <select id="m${i}" data-i="${i}">${pend(i)?'<option value="" selected>Bitte einen Vorschlag wählen</option>':''}${R.filter(x=>x.st!=='archiv'||x.id===r.id).map(x=>`<option value="${x.id}"${x.id===r.id&&!pend(i)?' selected':''}>${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select>
+      ${pend(i)?'':`<div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>`}${rateHtml(i,d)}</div></article>`;
   }).join('');
 }
 
@@ -612,8 +619,8 @@ function shopList(){
     const cn=cleanName(n);if(cn.length<o.n.length)o.n=cn;if(!o.c&&c)o.c=c;
     if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
     if(man)o.man.push(man);m.set(k,o)};
-  for(let i=0;i<7;i++){const f=info(i);if(!f.persons)continue;const r=byId[rid(i)];
-    for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:f.persons),u,c)}
+  for(let i=0;i<7;i++){const f=info(i);if(!f.persons||pend(i))continue;const r=byId[rid(i)];
+    for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:portions(f.persons)),u,c)}
   for(const x of items){if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
   for(const o of m.values())o.c=o.c||'Sonstiges';
   return [...m.values()];
@@ -785,16 +792,21 @@ function renderRecs(){
   if(recOpen)fillRec();
 }
 let recOpen=null;
-const zText=z=>z[4]||(amt(z[1]*Math.max(1,members.length),z[2])+' '+z[0]);
+const numDe=v=>{const x=Math.round(v*100)/100;return Number.isInteger(x)?String(x):x.toLocaleString('de-DE',{maximumFractionDigits:2})};
+/* Zutat für BASE Portionen; Rohtext mit hochgerechneter Menge, wenn er mit einer Zahl beginnt */
+function zScaled(z,r,n){if(r.serv===null)return z[4]||(amt(z[1],z[2])+' '+z[0]);if(!z[1])return z[4]||z[0];const v=z[1]*n,raw=z[4]||'';
+  const re=/^\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?(?:\s*\/\s*\d+)?|[½¼¾⅓⅔])/;
+  if(raw&&re.test(raw))return raw.replace(re,numDe(v));return amt(v,z[2]).trim()+' '+z[0]+(raw&&raw!==z[0]?' ('+raw+')':'')}
+const zText=z=>z[4]||(amt(z[1]*BASE,z[2])+' '+z[0]);
 function fillRec(){
   const r=byId[recOpen];if(!r){$('recD').close();return}
   const im=$('rdImg');if(r.img){im.src=imgSrc(r.img);im.hidden=false}else{im.hidden=true;im.removeAttribute('src')}
   $('rdT').textContent=r.n;
-  $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv?' · '+r.serv+' Portionen':'')+(r.tags.length?' · '+r.tags.join(', '):'');
+  $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv===null?' · Portionszahl unbekannt, Mengen wie im Originalrezept':' · Mengen für '+BASE+' Portionen'+(r.serv?' (Originalrezept: '+r.serv+')':''))+(r.tags.length?' · '+r.tags.join(', '):'');
   $('rdSt').innerHTML=r.st==='neu'?`<div class="ai" style="margin:0 0 12px"><b>Noch nie gekocht.</b> Nach dem ersten Kochen kurz einschätzen:<div class="pick" style="margin:8px 0 0"><div class="f" style="margin:0"><label for="rdMin">Wie lange hat es gedauert? (Minuten)</label><input id="rdMin" type="number" min="1" step="5" inputmode="numeric" value="${r.t||''}"></div><button class="btn" type="button" data-rst="bekannt">Behalten</button><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button></div></div>`
     :r.st==='archiv'?`<div class="ai" style="margin:0 0 12px"><b>Archiviert.</b> Taucht nicht im Essensplan und in der Auswahl auf. <button class="btn ghost" type="button" data-rst="bekannt" style="margin-left:6px">Wieder aufnehmen</button></div>`
     :`<p style="margin:0 0 12px"><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button> <button class="btn ghost" type="button" data-rst="neu">Als „noch nie gekocht“ markieren</button></p>`;
-  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(z[4]||(amt(z[1],z[2])+' '+z[0]+' pro Person'))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
+  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(zScaled(z,r,BASE))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
 }
 function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
 function all(){renderWeek();renderShop();}
@@ -813,11 +825,12 @@ async function del(path){if(!db)return;try{await db.doc(path).delete()}catch(e){
 $('days').addEventListener('change',e=>{
   const w=e.target.closest('select[data-rwhy]');
   if(w){const k=w.dataset.rwhy;if(ratings[k]){ratings[k]={...ratings[k],why:w.value,ts:Date.now()};saveRating(k)}return}
-  const s=e.target.closest('select[data-i]');if(!s)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,{date:d,r:s.value})});
-$('days').addEventListener('click',e=>{const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
+  const s=e.target.closest('select[data-i]');if(!s||!s.value)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,aiOpts[d]?{date:d,r:s.value,opts:aiOpts[d]}:{date:d,r:s.value})});
+$('days').addEventListener('click',e=>{const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]});return}
+  const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
   ratings[k]={date:k,r,v:+b.dataset.v,why:old&&old.r===r?old.why||'':'',ts:Date.now()};saveRating(k)});
 function saveRating(k){renderWeek();if(db)save('ratings/'+k,ratings[k]);else ls.set('ratings',ratings)}
-$('reset').addEventListener('click',()=>{days.forEach(d=>{const k=iso(d);if(plan[k]){delete plan[k];delete aiWhy[k];delete aiBy[k];save('plan/'+k,{date:k,r:''})}});all()});
+$('reset').addEventListener('click',()=>{days.forEach(d=>{const k=iso(d);if(plan[k]||aiOpts[k]){delete plan[k];delete aiWhy[k];delete aiBy[k];delete aiOpts[k];save('plan/'+k,{date:k,r:''})}});all()});
 
 /* ---------- Plan mit Claude ---------- */
 async function aiPlan(){
@@ -831,14 +844,15 @@ async function aiPlan(){
   const prompt=`Du planst die Abendessen für einen Haushalt für die unten genannten Tage. Antworte nur mit JSON, ohne weiteren Text.
 
 Regeln:
-- Wähle für jeden Tag genau ein Rezept aus der Rezeptliste und gib seine id an. Erfinde keine Rezepte.
-- Tage mit personen = 0: trotzdem ein Rezept angeben, grund "Niemand zu Hause".
+- Schlage für jeden Tag genau drei verschiedene Rezepte aus der Rezeptliste vor (ids angeben), damit der Haushalt eins davon auswählen kann. Erfinde keine Rezepte. Die drei Vorschläge eines Tages sollen sich deutlich unterscheiden.
+- Tage mit personen = 0: keine Vorschläge, leere Liste.
+- Gekocht wird immer für mindestens 4 Portionen, Reste gibt es am nächsten Tag zum Mittagessen. Bevorzuge daher Gerichte, die sich gut aufwärmen lassen.
 - Bei wenig_zeit = true höchstens 30 Minuten Zubereitung.
 - Am Wochenende dürfen es aufwendigere Gerichte sein.
-- Wiederhole kein Gericht in dieser Woche, wenn es genug Rezepte gibt.
+- Wiederhole kein Gericht in dieser Woche, auch nicht zwischen den Vorschlägen verschiedener Tage, wenn es genug Rezepte gibt.
 - Nutze die Bewertungen: "Nicht nochmal" möglichst vermeiden, "Gut" öfter einplanen, Gründe wie "zu aufwendig" beachten.
 - Beachte die Vorlieben der Personen, die an dem Tag mitessen (Feld vorlieben), z. B. vegetarisch, und was sie nicht mögen. Passt kein Rezept, nimm das am besten passende und sag das im grund.
-- Rezepte mit neu = true wurden noch nie gekocht. Plane höchstens eins pro Woche ein, am besten an einem Tag mit Zeit, und sag das im grund.
+- Rezepte mit neu = true wurden noch nie gekocht. Schlage höchstens ein solches pro Tag vor, am besten an einem Tag mit Zeit, und sag das im grund.
 - Behaupte nichts, was nicht aus den Daten hervorgeht.
 
 Bisheriges Geschmacksprofil: ${profile||'noch keins'}
@@ -850,19 +864,20 @@ Tage: ${JSON.stringify(tage)}
 Bewertungen (neueste zuerst): ${bew.length?JSON.stringify(bew):'noch keine'}
 
 Antwortformat:
-{"tage":[{"tag":<Zahl aus Tage>,"rezept":"<id>","grund":"<ein kurzer Satz auf Deutsch>"}],"profil":"<Geschmacksprofil des Haushalts in höchstens 4 kurzen Sätzen, nur aus den Bewertungen abgeleitet; ohne Bewertungen: noch keine Bewertungen>"}`;
+{"tage":[{"tag":<Zahl aus Tage>,"vorschlaege":[{"rezept":"<id>","grund":"<ein kurzer Satz auf Deutsch>"},{"rezept":"<id>","grund":"…"},{"rezept":"<id>","grund":"…"}]}],"profil":"<Geschmacksprofil des Haushalts in höchstens 4 kurzen Sätzen, nur aus den Bewertungen abgeleitet; ohne Bewertungen: noch keine Bewertungen>"}`;
   try{
     const res=await sample.json(prompt,{modelTier:'default',model:$('aiModel').value});
     let n=0;
     for(const t of (res&&Array.isArray(res.tage)?res.tage:[])){
-      const i=+t.tag;if(!(i>=start&&i<7)||!byId[t.rezept])continue;
-      const k=iso(days[i]),g=String(t.grund||'').slice(0,200);
-      plan[k]=t.rezept;aiWhy[k]=g;aiBy[k]=true;n++;save('plan/'+k,{date:k,r:t.rezept,why:g,by:'claude'});
+      const i=+t.tag;if(!(i>=start&&i<7))continue;
+      const seen=new Set(),o=[];for(const v of (Array.isArray(t.vorschlaege)?t.vorschlaege:[])){if(v&&byId[v.rezept]&&!seen.has(v.rezept)){seen.add(v.rezept);o.push({r:String(v.rezept),why:String(v.grund||'').slice(0,200)})}}
+      if(!o.length)continue;const k=iso(days[i]);
+      delete plan[k];delete aiWhy[k];delete aiBy[k];aiOpts[k]=o.slice(0,3);n++;save('plan/'+k,{date:k,r:'',by:'claude',opts:aiOpts[k]});
     }
     if(res&&typeof res.profil==='string'&&res.profil.trim()){profile=res.profil.trim().slice(0,800);renderProfile();if(db)save('profile/main',{text:profile,ts:Date.now()});else ls.set('profile',profile)}
     all();
     const k=res&&res._kosten;
-    msg.textContent=(n?'Claude hat '+n+(n===1?' Tag':' Tage')+' geplant. Die Einkaufsliste ist angepasst.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.')+(k&&k.usd!=null?' Modell: '+String(k.model||'').replace('claude-','').replace(/-(\d)-(\d)$/,' $1.$2')+'. Kosten dieser Anfrage: ca. '+(k.usd*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' US-Cent ('+k.inTok+' Tokens Eingabe, '+k.outTok+' Tokens Antwort).':'');
+    msg.textContent=(n?'Claude hat für '+n+(n===1?' Tag':' Tage')+' je drei Gerichte vorgeschlagen. Wählt pro Tag eins aus, erst dann kommt es auf die Einkaufsliste.':'Claude hat keinen gültigen Plan geliefert. Die bisherigen Vorschläge bleiben.')+(k&&k.usd!=null?' Modell: '+String(k.model||'').replace('claude-','').replace(/-(\d)-(\d)$/,' $1.$2')+'. Kosten dieser Anfrage: ca. '+(k.usd*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' US-Cent ('+k.inTok+' Tokens Eingabe, '+k.outTok+' Tokens Antwort).':'');
   }catch(e){
     if(e&&e.code==='not_granted'){btn.hidden=true;msg.textContent='Claude darf auf dieser Seite gerade nicht gefragt werden.'}
     else if(e&&e.code==='rate_limited')msg.textContent='Claude ist gerade ausgelastet. Versuch es in ein paar Minuten nochmal.';
@@ -1232,12 +1247,12 @@ $('rdSt').addEventListener('click',async e=>{const b=e.target.closest('[data-rst
   setRecipes(Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de')));
   $('rdMsg').textContent=st==='archiv'?'Archiviert.':st==='neu'?'Als „noch nie gekocht“ markiert.':was==='neu'?'Gespeichert, das Rezept bleibt in der Auswahl.':'Wieder in der Auswahl.'});
 $('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
-  for(const z of r.z){if(z[5]==='h')continue;const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:Math.max(1,members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
+  for(const z of r.z){if(z[5]==='h')continue;const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:portions(members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
   renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
 $('rdPlan').addEventListener('click',()=>{const p=$('rdPick'),o=p.hidden;p.hidden=!o;$('rdPlan').setAttribute('aria-expanded',String(o));if(o)$('rdDate').focus()});
 $('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').value;if(!r)return;if(!d){$('rdMsg').textContent='Bitte ein Datum wählen.';return}
   const old=plan[d]&&byId[plan[d]]&&plan[d]!==r.id?byId[plan[d]].n:'';
-  plan[d]=r.id;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,{date:d,r:r.id});
+  plan[d]=r.id;delete aiWhy[d];delete aiBy[d];delete aiOpts[d];all();save('plan/'+d,{date:d,r:r.id});
   $('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');
   $('rdMsg').textContent='Für '+pdate(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' eingeplant'+(old?' (statt '+old+')':'')+'.'});
 
@@ -1327,7 +1342,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
   if(!db)return;
   $('status').textContent='Gemeinsam gespeichert: alle im Haushalt sehen denselben Plan';
-  db.collection('plan').onSnapshot(s=>{plan={};aiWhy={};aiBy={};s.docs.forEach(d=>{const v=d.data();if(v&&v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
+  db.collection('plan').onSnapshot(s=>{plan={};aiWhy={};aiBy={};aiOpts={};s.docs.forEach(d=>{const v=d.data();if(!v)return;if(Array.isArray(v.opts)&&v.opts.length)aiOpts[v.date]=v.opts.filter(x=>x&&x.r).slice(0,3).map(x=>({r:String(x.r),why:String(x.why||'')}));if(v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
   db.collection('ratings').onSnapshot(s=>{const loc=ratings;ratings={};s.docs.forEach(d=>{const v=d.data();if(v&&v.date)ratings[v.date]={...v}});
     if(!s.metadata?.fromCache)for(const k in loc)if(!ratings[k]){ratings[k]=loc[k];save('ratings/'+k,loc[k])}
     renderWeek()},()=>{});
