@@ -123,6 +123,8 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .btn:disabled{opacity:.6;cursor:wait}
 .ai{background:var(--pri2);border-radius:16px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 .ai b{color:var(--hd)}
+#evForm .dt{display:flex;flex-wrap:wrap;gap:6px}#evForm .dt input[type=date]{flex:1.4 1 150px;min-width:0}#evForm .dt input[type=time]{flex:1 1 110px;min-width:0}@media (min-width:640px){#evStartBox,#evEndBox{grid-column:span 2}}#evForm .dt input[hidden]{display:none}
+#evForm .lbl{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}#evForm .who{display:flex;flex-wrap:wrap;gap:0 16px}#evForm .who .it{display:flex;border:0;min-height:40px;margin:0;font-size:15px;color:inherit}
 .pk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .pk span{text-align:center;font-size:13px;color:var(--mut)}
 .pk button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-size:15px}
@@ -170,11 +172,10 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
     <div class="map f" style="margin:0">
       <div><label for="evCal">Eintragen in</label><select id="evCal"><option value="">Hauptkalender</option></select></div>
       <div><label for="evTitle">Titel</label><input id="evTitle" autocomplete="off" placeholder="z. B. Kino"></div>
-      <div><label for="evDate">Datum</label><input id="evDate" type="date"></div>
-      <div><label for="evFrom">Von</label><input id="evFrom" type="time" value="18:00"></div>
-      <div><label for="evTo">Bis</label><input id="evTo" type="time" value="20:00"></div>
+      <div id="evStartBox"><label for="evDate">Beginn</label><div class="dt"><input id="evDate" type="date" aria-label="Beginn Tag"><input id="evFrom" type="time" value="18:00" aria-label="Beginn Uhrzeit"></div></div>
+      <div id="evEndBox"><label for="evEndDate">Ende</label><div class="dt"><input id="evEndDate" type="date" aria-label="Ende Tag"><input id="evTo" type="time" value="20:00" aria-label="Ende Uhrzeit"></div></div>
       <div><label for="evTag">Für den Essensplan</label><select id="evTag"><option value="">nichts ändern</option><option value="weg">isst nicht mit</option><option value="spät">kommt spät</option><option value="Gäste">Gäste essen mit</option></select></div>
-      <div><label for="evWho">Wer?</label><select id="evWho"></select></div>
+      <div id="evWhoBox"><span class="lbl" id="evWhoL">Wer? (mehrere möglich)</span><div id="evWho" class="who" role="group" aria-labelledby="evWhoL"></div></div>
       <div><label for="evRep">Wiederholen</label><select id="evRep"><option value="">nicht wiederholen</option><option value="DAILY">täglich</option><option value="WEEKLY">wöchentlich</option><option value="WEEKLY;INTERVAL=2">alle 2 Wochen</option><option value="MONTHLY">monatlich</option><option value="YEARLY">jährlich</option><option value="CUSTOM">individuell (Tage auswählen)</option></select></div>
       <div><label for="evUntil">Wiederholen bis (optional)</label><input id="evUntil" type="date"></div>
       <div><label for="evN">Wie viele Gäste?</label><input id="evN" type="number" min="1" step="1" value="2" inputmode="numeric"></div>
@@ -924,7 +925,8 @@ function toEV(list){
     const sum=String(ev.summary||'(ohne Titel)'),m=sum.match(TAG),pre=time?time+' ':'';
     let o={t:pre+sum,typ:'info',p:owner?owner.id:null};
     if(m){const k=m[1].toLowerCase(),rest=sum.replace(m[0],' ').replace(/\s+/g,' ').trim();
-      if(k==='weg'||k==='spät'||k==='spaet'){const mem=members.find(x=>new RegExp('(^|[^a-zäöüß])'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-zäöüß])','i').test(rest))||owner;o=mem?{t:pre+(rest||sum),typ:k==='weg'?'weg':'spaet',p:mem.id}:{t:pre+sum,typ:'info',p:null,unk:true}}
+      if(k==='weg'||k==='spät'||k==='spaet'){let mems=members.filter(x=>x.name&&new RegExp('(^|[^a-zäöüß])'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-zäöüß])','i').test(rest));if(!mems.length&&owner)mems=[owner];
+        if(mems.length){const typ=k==='weg'?'weg':'spaet';for(const mem of mems){const x={t:pre+(rest||sum),typ,p:mem.id};for(const i of di)(out[i]=out[i]||[]).push(x)}continue}o={t:pre+sum,typ:'info',p:null,unk:true}}
       else o={t:pre+(rest||sum),typ:'gaeste',p:null,n:Math.max(1,+m[2]||1)}}
     for(const i of di)(out[i]=out[i]||[]).push(o);
   }
@@ -1057,9 +1059,22 @@ $('calApprove').addEventListener('click',async()=>{if(!mcp||!calInput)return;$('
 renderCal();srcNote();
 
 /* ---------- Termin eintragen ---------- */
-$('evWho').innerHTML=members.map(m=>`<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
-$('evDate').value=todayIso;
-function evUi(){const t=$('evTag').value;$('evWho').parentElement.hidden=!(t==='weg'||t==='spät');$('evN').parentElement.hidden=t!=='Gäste';$('evFrom').disabled=$('evTo').disabled=$('evAll').checked;const cus=$('evRep').value==='CUSTOM';$('evDate').parentElement.hidden=cus;$('evUntil').parentElement.hidden=!$('evRep').value||cus;$('evPick').hidden=!cus}
+function fillEvWho(){const box=$('evWho'),on=new Set([...box.querySelectorAll('input:checked')].map(x=>x.value));
+  box.innerHTML=members.map(m=>`<label class="it"><input type="checkbox" value="${esc(m.name)}"${on.has(m.name)?' checked':''}><span>${esc(m.name)}</span></label>`).join('')||'<span class="none">Noch keine Personen angelegt.</span>'}
+fillEvWho();
+$('evDate').value=$('evEndDate').value=todayIso;
+/* Ende folgt dem Beginn, die Dauer bleibt gleich */
+const evDT=(d,t)=>{const a=pdate(d),[h,m]=(t||'00:00').split(':').map(Number);return new Date(a.getFullYear(),a.getMonth(),a.getDate(),h||0,m||0)};
+const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+let evDur=2*36e5,evPrevS=evDT(todayIso,'18:00');
+function evStartCh(){const d=$('evDate').value;if(!d)return;const s=evDT(d,$('evFrom').value);
+  if($('evAll').checked){const ed=$('evEndDate').value,diff=ed?Math.round((pdate(ed)-pdate(iso(evPrevS)))/864e5):0;$('evEndDate').value=iso(addD(pdate(d),Math.max(0,diff)))}
+  else{const e=new Date(s.getTime()+evDur);$('evEndDate').value=iso(e);$('evTo').value=hhmm(e)}
+  evPrevS=s}
+function evEndCh(){const d=$('evDate').value,ed=$('evEndDate').value;if(!d||!ed)return;const x=evDT(ed,$('evTo').value)-evDT(d,$('evFrom').value);if(x>0)evDur=x}
+$('evDate').addEventListener('change',evStartCh);$('evFrom').addEventListener('change',evStartCh);
+$('evEndDate').addEventListener('change',evEndCh);$('evTo').addEventListener('change',evEndCh);
+function evUi(){const t=$('evTag').value;$('evWhoBox').hidden=!(t==='weg'||t==='spät');$('evN').parentElement.hidden=t!=='Gäste';const wd=$('evAll').checked;$('evFrom').hidden=$('evTo').hidden=wd;const cus=$('evRep').value==='CUSTOM';$('evDate').hidden=$('evEndDate').hidden=cus;$('evStartBox').hidden=$('evEndBox').hidden=cus&&wd;$('evUntil').parentElement.hidden=!$('evRep').value||cus;$('evPick').hidden=!cus}
 let pkM=new Date(now.getFullYear(),now.getMonth(),1);const pkSel=new Set();
 function renderPk(){
   $('pkMon').textContent=pkM.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
@@ -1082,11 +1097,19 @@ $('evForm').addEventListener('submit',async e=>{
   if((!title&&!tag)||(!cus&&!d)){msg.textContent='Bitte Titel und Datum angeben.';return}
   if(cus&&!pkSel.size){msg.textContent='Bitte im Monatskalender mindestens einen Tag auswählen.';return}
   if(cus&&pkSel.size>60){msg.textContent='Bitte höchstens 60 Tage auf einmal auswählen.';return}
-  const pre=(tag==='weg'||tag==='spät')?'['+tag+'] '+$('evWho').value:tag==='Gäste'?'[Gäste '+Math.max(1,Math.round(+$('evN').value)||1)+']':'';
+  const who=[...$('evWho').querySelectorAll('input:checked')].map(x=>x.value);
+  if((tag==='weg'||tag==='spät')&&!who.length){msg.textContent='Bitte mindestens eine Person auswählen.';return}
+  const pre=(tag==='weg'||tag==='spät')?'['+tag+'] '+who.join(', '):tag==='Gäste'?'[Gäste '+Math.max(1,Math.round(+$('evN').value)||1)+']':'';
   const summary=(pre+' '+title).trim();
-  const wd=$('evAll').checked,f=$('evFrom').value,t=$('evTo').value;
-  if(!wd&&(!f||!t||t<=f)){msg.textContent='Bitte eine Endzeit nach der Startzeit wählen.';return}
-  const mk=x=>{if(wd){const a=pdate(x),b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+1);return {summary,allDay:true,startTime:x+'T00:00:00',endTime:iso(b)+'T00:00:00'}}return {summary,startTime:x+'T'+f+':00',endTime:x+'T'+t+':00'}};
+  const wd=$('evAll').checked,f=$('evFrom').value,t=$('evTo').value,ed=$('evEndDate').value;
+  /* Abstand in Tagen zwischen Beginn und Ende; bei individuellen Tagen: Ende vor Beginn = am nächsten Tag */
+  let off=0;
+  if(cus){if(!wd){if(!f||!t){msg.textContent='Bitte Beginn- und Enduhrzeit angeben.';return}off=t<=f?1:0}}
+  else{if(!ed){msg.textContent='Bitte den Tag für das Ende angeben.';return}
+    off=Math.round((pdate(ed)-pdate(d))/864e5);
+    if(wd){if(off<0){msg.textContent='Der letzte Tag liegt vor dem ersten Tag.';return}}
+    else if(!f||!t||evDT(ed,t)<=evDT(d,f)){msg.textContent='Das Ende muss nach dem Beginn liegen.';return}}
+  const mk=x=>{const a=pdate(x),b=iso(addD(a,off));if(wd)return {summary,allDay:true,startTime:x+'T00:00:00',endTime:iso(addD(a,off+1))+'T00:00:00'};return {summary,startTime:x+'T'+f+':00',endTime:b+'T'+t+':00'}};
   const input=cus?null:mk(d);
   const rep=$('evRep').value,until=$('evUntil').value;
   if(rep&&!cus){if(until&&until<d){msg.textContent='Das Enddatum der Serie liegt vor dem ersten Termin.';return}
@@ -1178,11 +1201,10 @@ $('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').
 /* ---------- Personen ---------- */
 let memDb=false,pplPending=false,pDelArm='';
 function fillWho(){
-  const tv=$('todoWho').value,ev=$('evWho').value;
+  const tv=$('todoWho').value;
   $('todoWho').innerHTML='<option value="">Alle</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
   $('todoWho').value=tv;if($('todoWho').value!==tv)$('todoWho').value='';
-  $('evWho').innerHTML=members.map(m=>`<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
-  if(members.some(m=>m.name===ev))$('evWho').value=ev;
+  fillEvWho();
 }
 function renderPeople(){
   const a=document.activeElement;if($('ppl').contains(a)&&a.tagName!=='BUTTON'){pplPending=true;return}
@@ -1277,6 +1299,6 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
 })();
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addText,#todoText,#todoList,#todoWho,#todoDue,#cName,#cKind,#cProv,#cCost,#cInt,#cEnd,#cNotice,#oName,#oAp,#oGp,#oBonus,#evTitle,#evDate,#evFrom,#evTo,#evTag,#evWho,#evN,#evAll,#evRep,#evUntil,#pName,#pColor').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addText,#todoText,#todoList,#todoWho,#todoDue,#cName,#cKind,#cProv,#cCost,#cInt,#cEnd,#cNotice,#oName,#oAp,#oGp,#oBonus,#evTitle,#evDate,#evFrom,#evEndDate,#evTo,#evTag,#evN,#evAll,#evRep,#evUntil,#pName,#pColor').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
