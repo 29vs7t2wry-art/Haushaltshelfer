@@ -96,6 +96,21 @@
       if(Array.isArray(i.recurrenceData)&&i.recurrenceData.length)ev.recurrence=i.recurrenceData;
       if(i.description)ev.description=i.description;
       return await api('/calendars/'+cal+'/events',{method:'POST',body:JSON.stringify(ev)});
+    },
+    async update_event(i){
+      const cal=encodeURIComponent(i.calendarId||'primary'),id=encodeURIComponent(i.eventId||'');
+      if(!i.eventId)throw err('tool_error','Termin-ID fehlt');
+      // Termin holen, Felder ersetzen und komplett zurückschreiben (sauberer Wechsel ganztägig/mit Uhrzeit).
+      const ev=await api('/calendars/'+cal+'/events/'+id);
+      ev.summary=i.summary||'';
+      if(i.allDay){ev.start={date:day(i.startTime)};ev.end={date:day(i.endTime)}}
+      else{ev.start={dateTime:i.startTime,timeZone:TZ};ev.end={dateTime:i.endTime,timeZone:TZ}}
+      return await api('/calendars/'+cal+'/events/'+id,{method:'PUT',body:JSON.stringify(ev)});
+    },
+    async delete_event(i){
+      const cal=encodeURIComponent(i.calendarId||'primary'),id=encodeURIComponent(i.eventId||'');
+      if(!i.eventId)throw err('tool_error','Termin-ID fehlt');
+      return await api('/calendars/'+cal+'/events/'+id,{method:'DELETE'});
     }
   };
 

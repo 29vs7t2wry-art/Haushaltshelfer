@@ -104,6 +104,7 @@ main.wrap{padding-block:32px 48px}
 .day h3 small{font-weight:400;color:var(--mut);font-size:14px}
 .ev{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 .ev .dot{width:10px;height:10px;margin-top:6px}
+button.ev{width:100%;text-align:left;background:none;border:0;padding:4px 2px;margin:0;font:inherit;color:inherit;cursor:pointer;border-radius:8px;min-height:32px}button.ev:hover{background:var(--pri2)}
 .ev em{font-style:normal;color:var(--mut)}
 .none{font-size:14px;color:var(--mut);margin:0}
 .home{display:flex;gap:4px;align-items:center;font-size:14px;color:var(--mut);flex-wrap:wrap}
@@ -168,7 +169,8 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
   <h3 id="cvLabel" class="cvl"></h3>
   <div class="days" id="calDays"></div>
   <form class="card" id="evForm" style="margin-top:16px">
-    <h3>Termin eintragen</h3>
+    <h3 id="evHead">Termin eintragen</h3>
+    <p class="none" id="evEditInfo" hidden style="margin:0 0 8px"></p>
     <div class="map f" style="margin:0">
       <div><label for="evCal">Eintragen in</label><select id="evCal"><option value="">Hauptkalender</option></select></div>
       <div><label for="evTitle">Titel</label><input id="evTitle" autocomplete="off" placeholder="z. B. Kino"></div>
@@ -186,8 +188,8 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
       <p class="none" id="pkInfo" style="margin:8px 0 0"></p>
     </div>
     <label class="it" style="border:0"><input type="checkbox" id="evAll"><span>Ganztägig</span></label>
-    <div><button class="btn" type="submit" id="evSave">In Google Kalender eintragen</button></div>
-    <p class="none" id="evMsg" role="status" style="margin:0">Der Termin landet im Kalender, den du bei „Eintragen in“ wählst. Das Kürzel für den Essensplan wird automatisch in den Titel geschrieben.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="submit" id="evSave">In Google Kalender eintragen</button><button class="btn ghost" type="button" id="evCancel" hidden>Abbrechen</button><button class="btn ghost" type="button" id="evDel" hidden>Termin löschen</button></div>
+    <p class="none" id="evMsg" role="status" style="margin:0">Der Termin landet im Kalender, den du bei „Eintragen in“ wählst. Das Kürzel für den Essensplan wird automatisch in den Titel geschrieben. Um einen Termin zu ändern, tippe ihn in der Tages- oder Wochenansicht an.</p>
   </form>
   <div class="card" style="margin-top:16px">
     <h3>So erkennt der Essensplan eure Termine</h3>
@@ -469,7 +471,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 </main>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app-google.js?v=19"></script>
+<script src="app-google.js?v=20"></script>
 <script src="app-supabase.js?v=19"></script>
 <script src="fin.js?v=25"></script>
 <script>
@@ -969,15 +971,18 @@ function cvItems(raw){
     if(s.dateTime){a=new Date(s.dateTime);b=en.dateTime?new Date(en.dateTime):new Date(+a+36e5)}
     else if(s.date){a=pdate(s.date);b=en.date?pdate(en.date):addD(a,1);all=true}else continue;
     if(isNaN(a)||isNaN(b))continue;
-    out.push({a,b,all,t:String(e.summary||'(ohne Titel)'),c:cvColor(e,cal),time:all?'':a.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})});
+    out.push({id:e.id||'',cal:cal||'',rec:!!e.recurringEventId,ro:!!e.id&&e.id!==''&&!cvCanEdit(cal),a,b,all,t:String(e.summary||'(ohne Titel)'),c:cvColor(e,cal),time:all?'':a.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})});
   }
   return out.sort((x,y)=>(y.all-x.all)||(x.a-y.a));
 }
 const onDay=(it,d)=>it.a<addD(d,1)&&it.b>d;
-const evHtml=it=>`<div class="ev"><i class="dot" style="background:${esc(it.c)}"></i><div>${it.time?`<b>${esc(it.time)}</b> `:''}${esc(it.t)}</div></div>`;
+let cvShown=[];
+function cvCanEdit(cal){const c=calList.find(x=>x&&(cal?x.id===cal:x.primary));return !c||!c.accessRole||c.accessRole==='owner'||c.accessRole==='writer'}
+const evHtml=it=>{const inner=`<i class="dot" style="background:${esc(it.c)}"></i><div>${it.time?`<b>${esc(it.time)}</b> `:''}${esc(it.t)}</div>`;
+  if(!it.id||it.ro)return `<div class="ev">${inner}</div>`;const k=cvShown.push(it)-1;return `<button type="button" class="ev" data-cvev="${k}" title="Termin bearbeiten">${inner}</button>`};
 function cvDraw(items){
   const [a,b]=cvRange(),box=$('calDays'),tI=todayIso;
-  box.className='days cv cv-'+cvMode;
+  box.className='days cv cv-'+cvMode;cvShown=[];
   if(cvMode==='day'){const l=items.filter(x=>onDay(x,cvAt));box.innerHTML=`<article class="day${iso(cvAt)===tI?' today':''}">${l.length?l.map(evHtml).join(''):'<p class="none">Keine Termine</p>'}</article>`;return}
   if(cvMode==='week'){let h='';for(let d=a;d<b;d=addD(d,1)){const l=items.filter(x=>onDay(x,d));h+=`<article class="day${iso(d)===tI?' today':''}"><h3><button type="button" class="dl" data-cvday="${iso(d)}">${DN[(d.getDay()+6)%7]} <small>${fmt(d)}</small></button></h3>${l.length?l.map(evHtml).join(''):'<p class="none">Keine Termine</p>'}</article>`}box.innerHTML=h;return}
   let h=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<span class="wd">${x}</span>`).join('');
@@ -1050,7 +1055,7 @@ document.querySelectorAll('[data-cvmode]').forEach(b=>b.addEventListener('click'
 $('cvPrev').addEventListener('click',()=>cvGo(-1));$('cvNext').addEventListener('click',()=>cvGo(1));
 $('cvToday').addEventListener('click',()=>{cvAt=new Date(now.getFullYear(),now.getMonth(),now.getDate());renderCal()});
 $('cvJump').addEventListener('change',()=>{const v=$('cvJump').value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);cvAt=new Date(y,m-1,1);if(cvMode==='day')cvMode='month';renderCal()});
-$('calDays').addEventListener('click',e=>{const b=e.target.closest('[data-cvday]');if(!b)return;cvAt=pdate(b.dataset.cvday);cvMode='day';renderCal()});
+$('calDays').addEventListener('click',e=>{const v=e.target.closest('[data-cvev]');if(v){const it=cvShown[+v.dataset.cvev];if(it)evEditStart(it);return}const b=e.target.closest('[data-cvday]');if(!b)return;cvAt=pdate(b.dataset.cvday);cvMode='day';renderCal()});
 $('calRelink').addEventListener('click',async()=>{if(!mcp||!mcp.connect)return;const b=$('calRelink');b.disabled=true;
   try{const st=await mcp.connect();$('calMsg').textContent=st?'Google ist verbunden. Der Zugang ist gespeichert, andere Geräte brauchen kein neues Verbinden.':'Google ist verbunden, aber Google hat keinen Dauerzugang erteilt. Entferne die App unter myaccount.google.com/permissions und verbinde dann erneut.';watchCal()}
   catch(e){$('calMsg').textContent=e&&e.code==='not_configured'?'Das Google-Secret fehlt noch in Supabase (Edge Functions → Secrets, Name GOOGLE_CLIENT_SECRET).':'Die Verbindung mit Google hat nicht geklappt'+(e&&e.message&&e.message!==e.code?': '+e.message:'.')}
@@ -1089,11 +1094,43 @@ $('pkPrev').addEventListener('click',()=>{pkM=new Date(pkM.getFullYear(),pkM.get
 $('pkNext').addEventListener('click',()=>{pkM=new Date(pkM.getFullYear(),pkM.getMonth()+1,1);renderPk()});
 renderPk();
 $('evTag').addEventListener('change',evUi);$('evAll').addEventListener('change',evUi);$('evRep').addEventListener('change',evUi);evUi();
+/* ---------- Termin bearbeiten ---------- */
+let evEdit=null;
+function evEditStart(it){
+  evEdit={id:it.id,cal:it.cal,rec:it.rec};
+  let sum=it.t;const m=sum.match(TAG);let tag='',who=[],n=2;
+  if(m){const k=m[1].toLowerCase();tag=k==='weg'?'weg':(k==='spät'||k==='spaet')?'spät':'Gäste';if(tag==='Gäste')n=Math.max(1,+m[2]||1);
+    sum=sum.replace(m[0],' ').replace(/\s+/g,' ').trim();
+    if(tag!=='Gäste'){let go=true;while(go){go=false;for(const x of members){if(!x.name)continue;const r=new RegExp('^'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,;&+/]|\\s+und\\s)','i');if(r.test(sum)){who.push(x.name);sum=sum.replace(r,'').replace(/^\s*(,|;|&|\+|\/|und\b)?\s*/i,'');go=true}}}}}
+  $('evTitle').value=sum;$('evTag').value=tag;$('evN').value=n;
+  $('evWho').querySelectorAll('input').forEach(x=>x.checked=who.includes(x.value));
+  $('evAll').checked=it.all;
+  $('evDate').value=iso(it.a);
+  if(it.all){$('evEndDate').value=iso(addD(it.b,-1))}else{$('evFrom').value=hhmm(it.a);$('evEndDate').value=iso(it.b);$('evTo').value=hhmm(it.b);evDur=Math.max(6e4,it.b-it.a)}
+  evPrevS=evDT($('evDate').value,$('evFrom').value);
+  $('evRep').value='';$('evCal').value=it.cal;if($('evCal').value!==it.cal)$('evCal').value='';
+  $('evRep').parentElement.hidden=true;$('evCal').disabled=true;
+  $('evHead').textContent='Termin bearbeiten';$('evSave').textContent='Änderungen speichern';$('evCancel').hidden=$('evDel').hidden=false;
+  const inf=$('evEditInfo');inf.hidden=false;inf.textContent=it.rec?'Dieser Termin gehört zu einer Serie. Geändert oder gelöscht wird nur dieser eine Termin.':'Ändere die Angaben und speichere. Der Termin wird im Google Kalender angepasst.';
+  $('evMsg').textContent='';evUi();$('evRep').parentElement.hidden=true;
+  $('evForm').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function evEditEnd(){evEdit=null;$('evHead').textContent='Termin eintragen';$('evSave').textContent='In Google Kalender eintragen';$('evCancel').hidden=$('evDel').hidden=true;$('evEditInfo').hidden=true;$('evCal').disabled=false;$('evRep').parentElement.hidden=false;$('evTitle').value='';$('evTag').value='';$('evWho').querySelectorAll('input').forEach(x=>x.checked=false);$('evAll').checked=false;evUi()}
+$('evCancel').addEventListener('click',()=>{evEditEnd();$('evMsg').textContent=''});
+$('evDel').addEventListener('click',async()=>{
+  if(!evEdit||!mcp)return;const msg=$('evMsg');
+  if(!confirm('Diesen Termin wirklich aus dem Google Kalender löschen?'))return;
+  const x={eventId:evEdit.id};if(evEdit.cal)x.calendarId=evEdit.cal;
+  $('evDel').disabled=true;msg.textContent='Wird gelöscht …';
+  try{await mcp.callTool(GC,'delete_event',x,{cache:false});msg.textContent='Der Termin ist gelöscht.';evEditEnd();try{cvCache.clear();renderCal();await mcp.invalidate(GC,'list_events')}catch(y){}}
+  catch(err){msg.textContent=err&&err.code==='tool_error'?'Google Kalender hat das Löschen nicht angenommen: '+(err.message||''):(CALM[err&&err.code]||'Das hat nicht geklappt.')}
+  finally{$('evDel').disabled=false}
+});
 $('evForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const msg=$('evMsg'),title=$('evTitle').value.trim(),d=$('evDate').value,tag=$('evTag').value;
   if(!mcp){msg.textContent='Die Verbindung zum Google Kalender wird noch eingerichtet.';return}
-  const cus=$('evRep').value==='CUSTOM';
+  const cus=!evEdit&&$('evRep').value==='CUSTOM';
   if((!title&&!tag)||(!cus&&!d)){msg.textContent='Bitte Titel und Datum angeben.';return}
   if(cus&&!pkSel.size){msg.textContent='Bitte im Monatskalender mindestens einen Tag auswählen.';return}
   if(cus&&pkSel.size>60){msg.textContent='Bitte höchstens 60 Tage auf einmal auswählen.';return}
@@ -1111,14 +1148,18 @@ $('evForm').addEventListener('submit',async e=>{
     else if(!f||!t||evDT(ed,t)<=evDT(d,f)){msg.textContent='Das Ende muss nach dem Beginn liegen.';return}}
   const mk=x=>{const a=pdate(x),b=iso(addD(a,off));if(wd)return {summary,allDay:true,startTime:x+'T00:00:00',endTime:iso(addD(a,off+1))+'T00:00:00'};return {summary,startTime:x+'T'+f+':00',endTime:b+'T'+t+':00'}};
   const input=cus?null:mk(d);
-  const rep=$('evRep').value,until=$('evUntil').value;
+  const rep=evEdit?'':$('evRep').value,until=$('evUntil').value;
   if(rep&&!cus){if(until&&until<d){msg.textContent='Das Enddatum der Serie liegt vor dem ersten Termin.';return}
     input.recurrenceData=['RRULE:FREQ='+rep+(until?';UNTIL='+until.replace(/-/g,'')+($('evAll').checked?'':'T225959Z'):'')]}
   const tc=$('evCal').value;if(tc&&input)input.calendarId=tc;
   let done=-1,total=0;
   $('evSave').disabled=true;msg.textContent='Wird eingetragen …';
   try{
-    if(cus){
+    if(evEdit){
+      input.eventId=evEdit.id;if(evEdit.cal)input.calendarId=evEdit.cal;else delete input.calendarId;
+      await mcp.callTool(GC,'update_event',input,{cache:false});
+      msg.textContent='„'+summary+'“ ist im Google Kalender geändert.';evEditEnd();
+    }else if(cus){
       const list=[...pkSel].sort();done=0;total=list.length;
       for(const k of list){const x=mk(k);if(tc)x.calendarId=tc;msg.textContent='Wird eingetragen … '+(done+1)+' von '+total;await mcp.callTool(GC,'create_event',x,{cache:false});done++}
       msg.textContent='„'+summary+'“ ist an '+done+(done===1?' Tag':' Tagen')+' im Google Kalender eingetragen.';pkSel.clear();renderPk();
