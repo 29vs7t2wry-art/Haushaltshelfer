@@ -193,12 +193,13 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
   </form>
   <div class="card" style="margin-top:16px">
     <h3>So erkennt der Essensplan eure Termine</h3>
-    <p class="none">Schreib ein Kürzel in eckigen oder runden Klammern in den Termintitel:</p>
+    <p class="none">Schreib ein Kürzel in runden oder eckigen Klammern hinter den Termintitel:</p>
     <ul style="margin:0;padding-left:18px">
-      <li><b>[weg] Name</b>: isst nicht mit, z. B. „[weg] Ben Kino“</li>
-      <li><b>[spät] Name</b>: kommt spät, dann gibt es ein schnelles Gericht</li>
-      <li><b>[Gäste 2]</b>: zwei Gäste essen mit</li>
+      <li><b>(weg: Name, Name)</b>: isst nicht mit, z. B. „Kino (weg: Anna, Ben)“</li>
+      <li><b>(spät: Name)</b>: kommt spät, dann gibt es ein schnelles Gericht</li>
+      <li><b>(Gäste 2)</b>: zwei Gäste essen mit</li>
     </ul>
+    <p class="none">Die alte Schreibweise „[weg] Ben Kino“ wird weiterhin erkannt.</p>
     <p class="none">Termine ohne Kürzel werden angezeigt, ändern den Essensplan aber nicht. Der Name muss zu einer Person im Helfer passen. Jede Person sieht die Termine über ihr eigenes Google-Konto, sie werden nicht in der Seite gespeichert.</p>
   </div>
 </section>
@@ -915,7 +916,7 @@ let mcp=null,calUnsub=null,calsUnsub=null,calName='',calAt=0,calInput=null,calMa
 let calIds=ls.get('cals',null);if(!Array.isArray(calIds))calIds=[ls.get('cal','')||''];
 const WEEKNUM=c=>/#weeknum@/i.test(c.id)||/^(kalenderwochen|week numbers)$/i.test(String(c.summary||'').trim());
 const GC='Google Calendar';
-const TAG=/[\[(]\s*(weg|spät|spaet|gäste|gaeste|besuch)\s*(\d+)?\s*[\])]/i;
+const TAG=/[\[(]\s*(weg|spät|spaet|gäste|gaeste|besuch)\s*(\d+)?\s*(?::\s*([^\])]*?)\s*)?[\])]/i;
 const pl=p=>{if(typeof p==='string'){try{return JSON.parse(p)}catch(e){return null}}return p};
 function toEV(list){
   const out={};
@@ -927,7 +928,7 @@ function toEV(list){
     const sum=String(ev.summary||'(ohne Titel)'),m=sum.match(TAG),pre=time?time+' ':'';
     let o={t:pre+sum,typ:'info',p:owner?owner.id:null};
     if(m){const k=m[1].toLowerCase(),rest=sum.replace(m[0],' ').replace(/\s+/g,' ').trim();
-      if(k==='weg'||k==='spät'||k==='spaet'){let mems=members.filter(x=>x.name&&new RegExp('(^|[^a-zäöüß])'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-zäöüß])','i').test(rest));if(!mems.length&&owner)mems=[owner];
+      if(k==='weg'||k==='spät'||k==='spaet'){const nm=m[3]||rest;let mems=members.filter(x=>x.name&&new RegExp('(^|[^a-zäöüß])'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-zäöüß])','i').test(nm));if(!mems.length&&owner)mems=[owner];
         if(mems.length){const typ=k==='weg'?'weg':'spaet';for(const mem of mems){const x={t:pre+(rest||sum),typ,p:mem.id};for(const i of di)(out[i]=out[i]||[]).push(x)}continue}o={t:pre+sum,typ:'info',p:null,unk:true}}
       else o={t:pre+(rest||sum),typ:'gaeste',p:null,n:Math.max(1,+m[2]||1)}}
     for(const i of di)(out[i]=out[i]||[]).push(o);
@@ -1101,7 +1102,8 @@ function evEditStart(it){
   let sum=it.t;const m=sum.match(TAG);let tag='',who=[],n=2;
   if(m){const k=m[1].toLowerCase();tag=k==='weg'?'weg':(k==='spät'||k==='spaet')?'spät':'Gäste';if(tag==='Gäste')n=Math.max(1,+m[2]||1);
     sum=sum.replace(m[0],' ').replace(/\s+/g,' ').trim();
-    if(tag!=='Gäste'){let go=true;while(go){go=false;for(const x of members){if(!x.name)continue;const r=new RegExp('^'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,;&+/]|\\s+und\\s)','i');if(r.test(sum)){who.push(x.name);sum=sum.replace(r,'').replace(/^\s*(,|;|&|\+|\/|und\b)?\s*/i,'');go=true}}}}}
+    if(tag!=='Gäste'&&m[3]!=null){const low=m[3].toLowerCase();who=members.filter(x=>x.name&&low.split(/\s*(?:,|;|&|\+|\/|\bund\b)\s*/).includes(x.name.toLowerCase())).map(x=>x.name)}
+    else if(tag!=='Gäste'){let go=true;while(go){go=false;for(const x of members){if(!x.name)continue;const r=new RegExp('^'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,;&+/]|\\s+und\\s)','i');if(r.test(sum)){who.push(x.name);sum=sum.replace(r,'').replace(/^\s*(,|;|&|\+|\/|und\b)?\s*/i,'');go=true}}}}}
   $('evTitle').value=sum;$('evTag').value=tag;$('evN').value=n;
   $('evWho').querySelectorAll('input').forEach(x=>x.checked=who.includes(x.value));
   $('evAll').checked=it.all;
@@ -1136,8 +1138,8 @@ $('evForm').addEventListener('submit',async e=>{
   if(cus&&pkSel.size>60){msg.textContent='Bitte höchstens 60 Tage auf einmal auswählen.';return}
   const who=[...$('evWho').querySelectorAll('input:checked')].map(x=>x.value);
   if((tag==='weg'||tag==='spät')&&!who.length){msg.textContent='Bitte mindestens eine Person auswählen.';return}
-  const pre=(tag==='weg'||tag==='spät')?'['+tag+'] '+who.join(', '):tag==='Gäste'?'[Gäste '+Math.max(1,Math.round(+$('evN').value)||1)+']':'';
-  const summary=(pre+' '+title).trim();
+  const suf=(tag==='weg'||tag==='spät')?'('+tag+': '+who.join(', ')+')':tag==='Gäste'?'(Gäste '+Math.max(1,Math.round(+$('evN').value)||1)+')':'';
+  const summary=(title+' '+suf).trim();
   const wd=$('evAll').checked,f=$('evFrom').value,t=$('evTo').value,ed=$('evEndDate').value;
   /* Abstand in Tagen zwischen Beginn und Ende; bei individuellen Tagen: Ende vor Beginn = am nächsten Tag */
   let off=0;
