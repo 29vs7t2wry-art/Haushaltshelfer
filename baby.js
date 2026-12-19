@@ -1,4 +1,4 @@
-/* Haushaltshelfer: Reiter „Baby“ (Schwangerschaftswoche + Checkliste bis zur Geburt).
+/* McRösti-Planer: Reiter „Baby“ (Schwangerschaftswoche + Checkliste bis zur Geburt).
    Daten im gemeinsamen Speicher: baby/cfg {et}, babyck/<id> {done} bzw. eigene Punkte {t,due,custom}. */
 (function(){
 const $=i=>document.getElementById(i);

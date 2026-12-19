@@ -1,4 +1,4 @@
-/* Haushaltshelfer: Anbindung an Supabase (Anmeldung, gemeinsamer Speicher, Bilder).
+/* McRösti-Planer: Anbindung an Supabase (Anmeldung, gemeinsamer Speicher, Bilder).
    Stellt dieselbe Schnittstelle bereit, die die Seite bisher in Claude genutzt hat. */
 (function(){
   const SB_URL='https://xbxncflicnruwkugmtly.supabase.co';
