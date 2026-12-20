@@ -13,7 +13,9 @@
   const usd=v=>(v*100).toLocaleString('de-DE',{maximumFractionDigits:1})+' US-Cent';
   const known=()=>[...new Set(Object.values(H.RD||{}).flatMap(r=>(r.z||[]).filter(z=>z[5]!=='h').map(z=>z[0])))].slice(0,600);
   const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim();
-  function existing(title){const t=norm(title);if(!t)return null;for(const r of Object.values(H.RD||{})){const n=norm(r.n);if(n&&(n===t||(n.length>8&&t.length>8&&(n.startsWith(t)||t.startsWith(n)))))return r}return null}
+  function existing(title){const t=norm(title);if(!t)return null;const all=Object.values(H.RD||{});
+    /* zuerst genau gleicher Name, erst dann ähnlicher Anfang (sonst trifft „Butter-Tofu“ ein anderes Rezept „Butter Tofu: …“) */
+    return all.find(r=>norm(r.n)===t)||all.find(r=>{const n=norm(r.n);return n.length>8&&t.length>8&&(n.startsWith(t)||t.startsWith(n))})||null}
 
   async function call(body){
     if(!window.hhFn)throw new Error('Importieren geht erst nach der Anmeldung.');
