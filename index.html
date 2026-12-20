@@ -494,6 +494,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
       <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
       <div id="rdSt"></div>
       <div id="rdBody"></div>
+      <p style="margin:20px 0 0;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost" type="button" id="rdDel">Rezept löschen</button></p>
     </div>
   </dialog>
   <p class="note">Importierte Rezepte werden gemeinsam gespeichert. Die Supermarkt-Bereiche der Zutaten schätzt der Helfer anhand des Namens. Mengen werden für mindestens 4 Portionen berechnet, damit Reste fürs Mittagessen am nächsten Tag bleiben. Fehlt bei einem Rezept die Portionszahl, kommt die Rezeptmenge ohne Hochrechnen auf die Einkaufsliste.</p>
@@ -876,7 +877,7 @@ function fillRec(){
     :`<p style="margin:0 0 12px"><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button> <button class="btn ghost" type="button" data-rst="neu">Als „noch nie gekocht“ markieren</button></p>`;
   $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(zScaled(z,r,BASE))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
 }
-function openRec(id){recOpen=id;$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
+function openRec(id){recOpen=id;rdArm=false;$('rdDel').textContent='Rezept löschen';$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0}
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
@@ -1340,6 +1341,11 @@ $('recFile').addEventListener('change',e=>importRecipes(e.target.files[0]));
 $('recQ').addEventListener('input',renderRecs);
 $('recs').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(b)openRec(b.dataset.rec)});
 $('rdClose').addEventListener('click',()=>$('recD').close());
+let rdArm=false;
+$('rdDel').addEventListener('click',async()=>{const b=$('rdDel'),r=byId[recOpen];if(!r)return;
+  if(!rdArm){rdArm=true;b.textContent='Wirklich löschen? Nochmal tippen';setTimeout(()=>{if(rdArm){rdArm=false;b.textContent='Rezept löschen'}},4000);return}
+  rdArm=false;await del('recipes/'+r.id);delete RD[r.id];$('recD').close();
+  const arr=Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de'));setRecipes(arr.length?arr:SAMPLE_R)});
 $('recD').addEventListener('click',e=>{if(e.target===$('recD'))$('recD').close()});
 $('recD').addEventListener('close',()=>{recOpen=null});
 $('recF').addEventListener('change',renderRecs);
