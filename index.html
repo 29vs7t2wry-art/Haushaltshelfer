@@ -155,7 +155,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 <section id="p-woche">
   <div class="bar">
     <span id="status">Wird geladen …</span>
-    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><select id="aiModel" aria-label="Claude-Modell" hidden style="min-height:44px;border-radius:12px;padding:0 10px"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select><button class="btn ghost" id="reset">Vorschläge neu berechnen</button><button class="btn ghost" id="clearAll" type="button">Alle Gerichte löschen</button></span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><select id="aiModel" aria-label="Claude-Modell" hidden style="min-height:44px;border-radius:12px;padding:0 10px"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select><button class="btn ghost" id="reset">Vorschläge neu berechnen</button><button class="btn ghost" id="planClear" type="button">Alle Gerichte löschen</button></span>
   </div>
   <div class="ai" id="aiBox" hidden><b>Was Claude über euren Geschmack weiß:</b> <span id="aiProfile"></span></div>
   <p class="none" id="aiMsg" role="status" style="margin:0 0 12px"></p>
@@ -222,16 +222,23 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .it.done span{text-decoration:line-through;color:var(--mut)}
 .x{background:none;border:0;min-width:44px;min-height:44px;color:var(--mut);cursor:pointer;font-size:20px}
 form.add{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:end}
+form.add[hidden]{display:none}
+.shoptabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
+.shoptabs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;min-height:44px;cursor:pointer;font:inherit;font-weight:600;color:inherit}
+.shoptabs button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.shoptabs #slNew{border-style:dashed;color:var(--mut)}
 form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-size:16px}
 </style>
 <section id="p-einkauf" hidden>
+  <div class="shoptabs" id="shopTabs" role="group" aria-label="Liste wählen"></div>
+  <form class="add" id="slForm" hidden><input id="slName" placeholder="Name der Liste, z. B. Drogerie" aria-label="Name der neuen Liste" autocomplete="off"><button class="btn" type="submit">Liste anlegen</button></form>
   <form class="add" id="addForm">
     <input id="addText" placeholder="Etwas hinzufügen, z. B. Spülmittel" aria-label="Eintrag hinzufügen" autocomplete="off">
     <button class="btn" type="submit">Hinzufügen</button>
   </form>
-  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button><button class="btn ghost" id="clearAll" type="button">Alle löschen</button></div>
+  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button><button class="btn ghost" id="clearAll" type="button">Alle löschen</button><button class="btn ghost" id="slDel" type="button" hidden>Liste löschen</button></div>
   <div class="cats" id="cats"></div>
-  <p class="note">Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.</p>
+  <p class="note" id="shopNote">Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.</p>
 </section>
 
 <section id="p-todo" hidden>
@@ -590,7 +597,7 @@ function renderProfile(){$('aiBox').hidden=!profile;$('aiProfile').textContent=p
 
 /* ---------- Woche & Essensplan ---------- */
 function info(i){
-  const ev=EV[i]||[];const away=new Set(ev.filter(e=>e.typ==='weg').map(e=>e.p));
+  const ev=(calLive?EV[iso(days[i])]:SAMPLE_EV[i])||[];const away=new Set(ev.filter(e=>e.typ==='weg').map(e=>e.p));
   const guests=ev.filter(e=>e.typ==='gaeste').reduce((s,e)=>s+e.n,0);
   const home=members.filter(m=>!away.has(m.id));
   const quick=ev.some(e=>e.typ==='spaet'&&!away.has(e.p));
@@ -655,8 +662,11 @@ function parseItem(t){const m=String(t||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(
   const a=parseFloat(m[1].replace(',','.'));
   if(m[2]&&U_MAP[m[2].toLowerCase()]!==undefined)return {n:m[3],a,u:m[2]};
   return {n:(m[2]?m[2]+' ':'')+m[3],a,u:''}}
+let shopView=ls.get('shopview','week'),shopLists=db?[]:ls.get('shoplists',[]);
+const curList=()=>shopView!=='week'&&shopView!=='ges'?shopView:null;
+const curTab=()=>{const t=document.querySelector('[role=tab][aria-selected=true]');return t?t.id.slice(2):''};
 function shopList(){
-  const m=new Map(),pre=wk?iso(days[0])+'_':'';
+  const cl=curList(),m=new Map(),pre=cl?'L'+cl.replace(/[^A-Za-z0-9]/g,'')+'_':shopView==='ges'?'ges_':wk?iso(days[0])+'_':'';
   const add=(n,a,u,c,man)=>{let [nu,f]=normU(u);let b=baseKey(n);
     if(/zehe$/.test(b)&&nu===''){b='knoblauch';nu='Zehe'}
     const k=pre+b.replace(/[^A-Za-z0-9äöüÄÖÜß]/g,'_');
@@ -664,9 +674,13 @@ function shopList(){
     const cn=cleanName(n);if(cn.length<o.n.length)o.n=cn;if(!o.c&&c)o.c=c;
     if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
     if(man)o.man.push(man);m.set(k,o)};
-  for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];
-    for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:portions(f.persons)),u,c)}
-  for(const x of items){if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
+  const week=()=>{for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];if(!r)continue;
+    for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:portions(f.persons)),u,c)}};
+  if(shopView==='week')week();
+  else if(shopView==='ges'){/* alle vier Wochen der Auswahl zusammen */const sv=[days,mon,autoPlan];
+    try{for(let w=0;w<4;w++){mon=new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+7*w);days=[...Array(7)].map((_,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));autoPlan=auto();week()}}
+    finally{[days,mon,autoPlan]=sv}}
+  for(const x of items){if((x.list||null)!==cl)continue;if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
   for(const o of m.values())o.c=o.c||'Sonstiges';
   return [...m.values()];
 }
@@ -674,7 +688,16 @@ const amt=(a,u)=>{const v=Math.round(a*10)/10;return (Number.isInteger(v)?v:v.to
 const U_PL={Zehe:'Zehen',Stiel:'Stiele',Prise:'Prisen',Scheibe:'Scheiben',Zweig:'Zweige',Dose:'Dosen',Glas:'Gläser',Packung:'Packungen',Tasse:'Tassen'};
 function amtList(o){return Object.entries(o.amts).map(([u,a])=>u==='g'&&a>=1000?amt(a/1000,'kg'):u==='ml'&&a>=1000?amt(a/1000,'l'):amt(a,a>1&&U_PL[u]?U_PL[u]:u).trim()).join(' + ')}
 let hideDone=false;
+function renderShopTabs(){
+  if(curList()&&!shopLists.some(l=>l.id===shopView))shopView='week';
+  $('shopTabs').innerHTML=[['week','Woche'],['ges','Gesamt'],...shopLists.map(l=>[l.id,l.n])].map(([id,n])=>`<button type="button" data-sv="${esc(id)}" aria-pressed="${id===shopView}">${esc(n)}</button>`).join('')+`<button type="button" id="slNew" aria-expanded="${!$('slForm').hidden}">+ Neue Liste</button>`;
+  const c=curList();$('slDel').hidden=!c;$('shopNote').hidden=!!c;
+  $('shopNote').textContent=shopView==='ges'?'Gesamt zeigt die Zutaten aller Essenspläne der vier Wochen zusammen, dazu die freien Einträge. Abhaken gilt nur für diese Ansicht.':'Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.';
+  $('addText').placeholder=c?'Etwas zu „'+(shopLists.find(l=>l.id===c)||{}).n+'“ hinzufügen':'Etwas hinzufügen, z. B. Spülmittel';
+  if(curTab()==='einkauf')$('weeks').hidden=$('weekLabel').hidden=shopView!=='week';
+}
 function renderShop(){
+  renderShopTabs();
   const list=shopList();
   const shown=list.filter(x=>!(hideDone&&checks[x.k]));
   $('shopInfo').textContent=list.filter(x=>!checks[x.k]).length+' von '+list.length+' offen';
@@ -858,7 +881,7 @@ function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
 const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','baby','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(t)};
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!(t==='woche'||(t==='einkauf'&&shopView==='week'))};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
@@ -878,7 +901,10 @@ $('days').addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if
 function saveRating(k){renderWeek();if(db)save('ratings/'+k,ratings[k]);else ls.set('ratings',ratings)}
 /* Gericht eines Tages löschen: Tag bleibt leer, bis jemand etwas wählt */
 function clearDay(k){delete plan[k];delete aiWhy[k];delete aiBy[k];delete aiOpts[k];off[k]=true;save('plan/'+k,{date:k,r:'',off:true})}
-$('clearAll').addEventListener('click',()=>{if(!confirm('Alle Gerichte dieser Woche löschen?'))return;days.forEach(d=>clearDay(iso(d)));all()});
+let pcArm=false;
+$('planClear').addEventListener('click',()=>{const b=$('planClear');
+  if(!pcArm){pcArm=true;b.textContent='Wirklich alle löschen?';setTimeout(()=>{if(pcArm){pcArm=false;b.textContent='Alle Gerichte löschen'}},4000);return}
+  pcArm=false;b.textContent='Alle Gerichte löschen';days.forEach(d=>clearDay(iso(d)));all()});
 /* Drei Vorschläge pro Tag nach festen Regeln (ohne Claude), kein Gericht doppelt in der Woche */
 function autoOpts(){
   const used=new Set(),out=[];
@@ -966,10 +992,18 @@ let clrArm=false;
 $('clearAll').addEventListener('click',()=>{const b=$('clearAll');
   if(!clrArm){clrArm=true;b.textContent='Wirklich alle löschen?';setTimeout(()=>{if(clrArm){clrArm=false;b.textContent='Alle löschen'}},4000);return}
   clrArm=false;b.textContent='Alle löschen';
-  const keys=shopList().map(x=>x.k);const man=items.slice();items=[];man.forEach(x=>del('items/'+x.id));
+  const keys=shopList().map(x=>x.k),cl=curList();const man=items.filter(x=>(x.list||null)===cl);items=items.filter(x=>(x.list||null)!==cl);man.forEach(x=>del('items/'+x.id));
   for(const x of keys.map(k=>({k}))){if(!checks[x.k]){checks[x.k]=true;save('checks/'+x.k,{k:x.k,done:true})}}
   hideDone=true;renderShop()});
-$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};items.push(o);$('addText').value='';renderShop();save('items/'+id,o)});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};if(curList())o.list=curList();items.push(o);$('addText').value='';renderShop();save('items/'+id,o)});
+$('shopTabs').addEventListener('click',e=>{if(e.target.closest('#slNew')){const f=$('slForm');f.hidden=!f.hidden;renderShopTabs();if(!f.hidden)$('slName').focus();return}
+  const b=e.target.closest('[data-sv]');if(!b)return;shopView=b.dataset.sv;ls.set('shopview',shopView);hideDone=false;renderShop()});
+$('slForm').addEventListener('submit',e=>{e.preventDefault();const n=$('slName').value.trim();if(!n)return;const o={id:uid(),n,ts:Date.now()};shopLists.push(o);$('slName').value='';$('slForm').hidden=true;shopView=o.id;ls.set('shopview',shopView);if(!db)ls.set('shoplists',shopLists);renderShop();save('shoplists/'+o.id,o)});
+let slArm=false;
+$('slDel').addEventListener('click',()=>{const b=$('slDel'),c=curList();if(!c)return;
+  if(!slArm){slArm=true;b.textContent='Liste wirklich löschen?';setTimeout(()=>{if(slArm){slArm=false;b.textContent='Liste löschen'}},4000);return}
+  slArm=false;b.textContent='Liste löschen';const its=items.filter(x=>x.list===c);items=items.filter(x=>x.list!==c);its.forEach(x=>del('items/'+x.id));
+  shopLists=shopLists.filter(l=>l.id!==c);del('shoplists/'+c);if(!db)ls.set('shoplists',shopLists);shopView='week';ls.set('shopview',shopView);renderShop()});
 
 $('todoForm').addEventListener('submit',e=>{e.preventDefault();const t=$('todoText').value.trim();if(!t)return;const o={id:uid(),t,list:$('todoList').value,who:$('todoWho').value,due:$('todoDue').value,done:false,ts:Date.now()};todos.push(o);$('todoText').value='';$('todoDue').value='';renderTodos();save('todos/'+o.id,o)});
 $('todos').addEventListener('change',e=>{const c=e.target.closest('input[data-todo]');if(!c)return;const t=todos.find(x=>x.id===c.dataset.todo);if(!t)return;t.done=c.checked;renderTodos();save('todos/'+t.id,{...t})});
@@ -1009,8 +1043,8 @@ function toEV(list){
   for(const ev of list){
     const s=ev.start||{},e=ev.end||{};let di=[],time='';
     const owner=members.find(x=>x.cal&&(x.cal===ev._cal||(!ev._cal&&ev.organizer&&ev.organizer.email===x.cal)));
-    if(s.dateTime){const d=new Date(s.dateTime);if(isNaN(d))continue;const i=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-mon)/864e5);if(i>=0&&i<7)di=[i];time=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
-    else if(s.date){const a=pdate(s.date),b=e.date?pdate(e.date):new Date(a.getFullYear(),a.getMonth(),a.getDate()+1);for(let i=0;i<7;i++)if(days[i]>=a&&days[i]<b)di.push(i)}
+    if(s.dateTime){const d=new Date(s.dateTime);if(isNaN(d))continue;di=[iso(d)];time=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
+    else if(s.date){const a=pdate(s.date),b=e.date?pdate(e.date):new Date(a.getFullYear(),a.getMonth(),a.getDate()+1);for(let d=a;d<b&&di.length<60;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))di.push(iso(d))}
     const sum=String(ev.summary||'(ohne Titel)'),m=sum.match(TAG),pre=time?time+' ':'';
     let o={t:pre+sum,typ:'info',p:owner?owner.id:null};
     if(m){const k=m[1].toLowerCase(),rest=sum.replace(m[0],' ').replace(/\s+/g,' ').trim();
@@ -1027,7 +1061,7 @@ function applyCal(){
   const add=(arr,cal)=>{for(const x of arr||[]){if(!x||x.status==='cancelled'||(x.id&&seen.has(x.id)))continue;if(x.id)seen.add(x.id);merged.push({...x,_cal:cal})}};
   for(const c in pEvents)add(pEvents[c],c);
   EV=toEV(merged);calLive=true;autoPlan=auto();all();renderCal();srcNote();
-  const m=$('calMsg');if(!merged.length)m.textContent='In dieser Woche stehen keine Termine in den gewählten Kalendern.';else if(/keine Termine/.test(m.textContent))m.textContent='';
+  const m=$('calMsg');if(!merged.length)m.textContent='In den nächsten Wochen stehen keine Termine in den gewählten Kalendern.';else if(/keine Termine/.test(m.textContent))m.textContent='';
 }
 function dropCal(){if(!calLive)return;calLive=false;EV=SAMPLE_EV;autoPlan=auto();all();renderCal();srcNote()}
 /* ---------- Kalenderansicht: Tag, Woche, Monat ---------- */
@@ -1124,7 +1158,7 @@ function selCals(){const pri=(calList.find(c=>c&&c.primary)||{}).id;
   return [...new Set([...calIds,...members.map(m=>m.cal).filter(c=>c&&on(c)&&!(c===pri&&calIds.includes('')))])]}
 function watchCal(){
   if(!mcp)return;if(calUnsub)calUnsub();calUnsub=null;pUnsubs.forEach(u=>u());pUnsubs=[];pEvents={};
-  calInput={startTime:iso(days[0])+'T00:00:00',endTime:iso(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+7))+'T00:00:00',orderBy:'startTime',pageSize:250};
+  calInput={startTime:iso(mon0)+'T00:00:00',endTime:iso(new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+28))+'T00:00:00',orderBy:'startTime',pageSize:250};
   const sel=calIds,list=selCals();
   $('calMsg').textContent=list.length?'Termine werden geladen …':'Kein Kalender ausgewählt.';
   if(!list.length){dropCal();return}
@@ -1397,10 +1431,10 @@ function setWeek(w){
   wk=w;mon=new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+7*w);
   days=[...Array(7)].map((_,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));
   $('weekLabel').textContent='KW '+kw(days[0])+': Woche vom '+fmt(days[0])+' bis '+fmt(days[6]);
-  renderWeeks();if(calLive)EV={};autoPlan=auto();$('aiMsg').textContent='';all();renderCal();if(mcp)watchCal();
+  renderWeeks();autoPlan=auto();$('aiMsg').textContent='';all();renderCal();
 }
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(b&&+b.dataset.wk!==wk)setWeek(+b.dataset.wk)});
-renderWeeks();$('weeks').hidden=$('weekLabel').hidden=!['woche','einkauf'].includes(tabs.find(x=>$('t-'+x).getAttribute('aria-selected')==='true'));
+renderWeeks();{const t=curTab();$('weeks').hidden=$('weekLabel').hidden=!(t==='woche'||(t==='einkauf'&&shopView==='week'))}
 (async()=>{
   try{mcp=await window.claude?.use?.('mcp')}catch(e){mcp=null}
   if(!mcp){$('calMsg').textContent='Die Verbindung zum Google Kalender wird noch eingerichtet. Bis dahin nutzt der Essensplan Beispieltermine.';return}
@@ -1419,6 +1453,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
     renderWeek()},()=>{});
   db.doc('profile/main').onSnapshot(s=>{if(s.exists){const v=s.data();if(v&&typeof v.text==='string'){profile=v.text;renderProfile()}}},()=>{});
   db.collection('checks').onSnapshot(s=>{checks={};s.docs.forEach(d=>{const v=d.data();if(v)checks[v.k]=!!v.done});renderShop()},()=>{});
+  db.collection('shoplists').onSnapshot(s=>{shopLists=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('todos').onSnapshot(s=>{todos=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id);renderTodos()},()=>{});
   db.collection('contracts').onSnapshot(s=>{contracts=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderContracts()},()=>{});
