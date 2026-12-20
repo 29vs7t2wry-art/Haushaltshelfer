@@ -112,6 +112,8 @@ button.ev{width:100%;text-align:left;background:none;border:0;padding:4px 2px;ma
 .home .dot{width:22px;height:22px;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
 .home .dot.off{opacity:.25}
 .meal{background:var(--pri2);border-radius:12px;padding:10px 12px;margin-top:auto}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mh label{margin-bottom:4px}
+.lnk{background:none;border:0;padding:4px 0;min-height:32px;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .meal label,.f label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:6px 10px}
 .why{font-size:13px;color:var(--mut);margin-top:6px}
@@ -153,7 +155,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 <section id="p-woche">
   <div class="bar">
     <span id="status">Wird geladen …</span>
-    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><select id="aiModel" aria-label="Claude-Modell" hidden style="min-height:44px;border-radius:12px;padding:0 10px"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select><button class="btn ghost" id="reset">Vorschläge neu berechnen</button></span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="aiPlan" type="button" hidden>Plan mit Claude erstellen</button><select id="aiModel" aria-label="Claude-Modell" hidden style="min-height:44px;border-radius:12px;padding:0 10px"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select><button class="btn ghost" id="reset">Vorschläge neu berechnen</button><button class="btn ghost" id="clearAll" type="button">Alle Gerichte löschen</button></span>
   </div>
   <div class="ai" id="aiBox" hidden><b>Was Claude über euren Geschmack weiß:</b> <span id="aiProfile"></span></div>
   <p class="none" id="aiMsg" role="status" style="margin:0 0 12px"></p>
@@ -575,12 +577,12 @@ $('weekLabel').textContent='KW '+kw(days[0])+': Woche vom '+fmt(days[0])+' bis '
 function renderWho(){$('who').innerHTML=members.map(m=>`<span><i class="dot" style="background:${m.c}"></i>${esc(m.name)}</span>`).join('')}
 renderWho();
 
-let plan={},checks={},items=[],todos=[],contracts=[],db=null;
+let plan={},off={},checks={},items=[],todos=[],contracts=[],db=null;
 let aiWhy={},aiBy={},aiOpts={},ratings=ls.get('ratings',{}),profile=ls.get('profile',''),sample=null;
 const RV={'1':'Gut','0':'Geht so','-1':'Nicht nochmal'};
 const WHY=['lecker','gern öfter','zu aufwendig','zu wenig','zu viel','nicht satt geworden','schmeckte nicht'];
 function rateHtml(i,d){
-  const k=iso(d);if(k>todayIso||!info(i).persons||pend(i))return '';
+  const k=iso(d);if(k>todayIso||!info(i).persons||skip(i))return '';
   const rt=ratings[k];const cur=rt&&rt.r===rid(i)?rt:null;
   return `<div class="rate"><span>Wie war's?</span>${['1','0','-1'].map(v=>`<button type="button" data-rate="${k}" data-ri="${i}" data-v="${v}" aria-pressed="${cur&&String(cur.v)===v}">${RV[v]}</button>`).join('')}${cur?`<select data-rwhy="${k}" aria-label="Grund"><option value="">Grund (optional)</option>${WHY.map(w=>`<option${cur.why===w?' selected':''}>${esc(w)}</option>`).join('')}</select>`:''}</div>`;
 }
@@ -608,7 +610,9 @@ function auto(){
 }
 let autoPlan=auto();
 const BASE=4,portions=n=>Math.max(BASE,n||0);
-const pend=i=>{const k=iso(days[i]);return !!(aiOpts[k]&&aiOpts[k].length&&!plan[k])};
+const emp=i=>!!off[iso(days[i])]&&!plan[iso(days[i])];
+const pend=i=>{const k=iso(days[i]);return !emp(i)&&!!(aiOpts[k]&&aiOpts[k].length&&!plan[k])};
+const skip=i=>pend(i)||emp(i);
 const rid=i=>{const p=plan[iso(days[i])];return p&&byId[p]?p:autoPlan[i]};
 function why(f,r){
   if(f.persons===0)return 'Niemand zu Hause';
@@ -629,9 +633,10 @@ function renderWeek(){
     const home=members.map(m=>`<i class="dot${f.away.has(m.id)?' off':''}" style="background:${m.c}" title="${esc(m.name)}">${esc(m.name[0])}</i>`).join('');
     return `<article class="day${iso(d)===todayIso?' today':''}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs}
       <div class="home">Beim Essen: ${home}${f.guests?` <span class="tag">+${f.guests}</span>`:''}</div>
-      <div class="meal">${optsHtml(i,d)}<label for="m${i}">${pend(i)?'Oder selbst wählen':'Abendessen'+(own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)')}</label>
+      <div class="meal">${emp(i)?'':optsHtml(i,d)}${emp(i)?`<label for="m${i}">Abendessen (kein Gericht geplant)</label>
+      <select id="m${i}" data-i="${i}"><option value="" selected>Gericht wählen …</option>${R.filter(x=>x.st!=='archiv').map(x=>`<option value="${x.id}">${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select></div></article>`:`<div class="mh"><label for="m${i}">${pend(i)?'Oder selbst wählen':'Abendessen'+(own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)')}</label><button class="lnk" type="button" data-clr="${i}">Gericht löschen</button></div>
       <select id="m${i}" data-i="${i}">${pend(i)?'<option value="" selected>Bitte einen Vorschlag wählen</option>':''}${R.filter(x=>x.st!=='archiv'||x.id===r.id).map(x=>`<option value="${x.id}"${x.id===r.id&&!pend(i)?' selected':''}>${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select>
-      ${pend(i)?'':`<div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>`}${rateHtml(i,d)}</div></article>`;
+      ${pend(i)?'':`<div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>`}${rateHtml(i,d)}</div></article>`}`;
   }).join('');
 }
 
@@ -659,7 +664,7 @@ function shopList(){
     const cn=cleanName(n);if(cn.length<o.n.length)o.n=cn;if(!o.c&&c)o.c=c;
     if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
     if(man)o.man.push(man);m.set(k,o)};
-  for(let i=0;i<7;i++){const f=info(i);if(!f.persons||pend(i))continue;const r=byId[rid(i)];
+  for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];
     for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:portions(f.persons)),u,c)}
   for(const x of items){if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
   for(const o of m.values())o.c=o.c||'Sonstiges';
@@ -866,10 +871,14 @@ $('days').addEventListener('change',e=>{
   const w=e.target.closest('select[data-rwhy]');
   if(w){const k=w.dataset.rwhy;if(ratings[k]){ratings[k]={...ratings[k],why:w.value,ts:Date.now()};saveRating(k)}return}
   const s=e.target.closest('select[data-i]');if(!s||!s.value)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,aiOpts[d]?{date:d,r:s.value,opts:aiOpts[d]}:{date:d,r:s.value})});
-$('days').addEventListener('click',e=>{const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
+$('days').addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if(c){clearDay(iso(days[+c.dataset.clr]));all();return}
+  const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
   const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
   ratings[k]={date:k,r,v:+b.dataset.v,why:old&&old.r===r?old.why||'':'',ts:Date.now()};saveRating(k)});
 function saveRating(k){renderWeek();if(db)save('ratings/'+k,ratings[k]);else ls.set('ratings',ratings)}
+/* Gericht eines Tages löschen: Tag bleibt leer, bis jemand etwas wählt */
+function clearDay(k){delete plan[k];delete aiWhy[k];delete aiBy[k];delete aiOpts[k];off[k]=true;save('plan/'+k,{date:k,r:'',off:true})}
+$('clearAll').addEventListener('click',()=>{if(!confirm('Alle Gerichte dieser Woche löschen?'))return;days.forEach(d=>clearDay(iso(d)));all()});
 /* Drei Vorschläge pro Tag nach festen Regeln (ohne Claude), kein Gericht doppelt in der Woche */
 function autoOpts(){
   const used=new Set(),out=[];
@@ -891,7 +900,7 @@ function autoOpts(){
 }
 $('reset').addEventListener('click',()=>{const o=autoOpts();days.forEach((d,i)=>{const k=iso(d);
   if(k<todayIso)return;
-  delete plan[k];delete aiWhy[k];delete aiBy[k];
+  delete plan[k];delete off[k];delete aiWhy[k];delete aiBy[k];
   if(o[i].length){aiOpts[k]=o[i];save('plan/'+k,{date:k,r:'',opts:o[i]})}else{delete aiOpts[k];save('plan/'+k,{date:k,r:''})}});all()});
 
 /* ---------- Plan mit Claude ---------- */
@@ -1404,7 +1413,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
   if(!db)return;
   $('status').textContent='Gemeinsam gespeichert: alle im Haushalt sehen denselben Plan';
-  db.collection('plan').onSnapshot(s=>{plan={};aiWhy={};aiBy={};aiOpts={};s.docs.forEach(d=>{const v=d.data();if(!v)return;if(Array.isArray(v.opts)&&v.opts.length)aiOpts[v.date]=v.opts.filter(x=>x&&x.r).slice(0,3).map(x=>({r:String(x.r),why:String(x.why||''),...(x.src==='auto'?{src:'auto'}:{})}));if(v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
+  db.collection('plan').onSnapshot(s=>{plan={};off={};aiWhy={};aiBy={};aiOpts={};s.docs.forEach(d=>{const v=d.data();if(!v)return;if(v.off&&!v.r)off[v.date]=true;if(Array.isArray(v.opts)&&v.opts.length)aiOpts[v.date]=v.opts.filter(x=>x&&x.r).slice(0,3).map(x=>({r:String(x.r),why:String(x.why||''),...(x.src==='auto'?{src:'auto'}:{})}));if(v.r){plan[v.date]=v.r;if(v.by==='claude'){aiBy[v.date]=true;aiWhy[v.date]=String(v.why||'')}}});all()},()=>{});
   db.collection('ratings').onSnapshot(s=>{const loc=ratings;ratings={};s.docs.forEach(d=>{const v=d.data();if(v&&v.date)ratings[v.date]={...v}});
     if(!s.metadata?.fromCache)for(const k in loc)if(!ratings[k]){ratings[k]=loc[k];save('ratings/'+k,loc[k])}
     renderWeek()},()=>{});
