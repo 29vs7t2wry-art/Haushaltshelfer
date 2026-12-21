@@ -69,6 +69,7 @@
   /* ---------- Bilder (wie claude.use('assets')) ---------- */
   const urls=new Map(),pending=new Set();let tmr=null;
   const assets={async upload(blob){const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');const path=HH+'/'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('images').upload(path,blob,{contentType:blob.type,upsert:false});if(error)throw error;return {id:path,url:'',sizeBytes:blob.size,contentType:blob.type}}};
+  window.hhImgRemove=async path=>{if(!path||!HH||!String(path).startsWith(HH+'/'))return;try{await sb.storage.from('images').remove([path])}catch(e){}};
   window.imgSrc=id=>{
     if(!id)return '';const u=urls.get(id);if(u&&u.exp>Date.now())return u.url;
     pending.add(id);clearTimeout(tmr);tmr=setTimeout(async()=>{const ids=[...pending];pending.clear();if(!ids.length||!HH)return;

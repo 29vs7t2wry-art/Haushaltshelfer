@@ -86,8 +86,11 @@ function findRecipe(o: any): any {
 }
 const isoMin = (s: unknown) => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/.exec(String(s || "")); return m ? (+(m[1] || 0)) * 1440 + (+(m[2] || 0)) * 60 + (+(m[3] || 0)) : 0; };
 const steps = (x: any): string[] => { if (!x) return []; if (typeof x === "string") return strip(x).split("\n").map((s) => s.trim()).filter(Boolean); if (Array.isArray(x)) return x.flatMap(steps); if (x.itemListElement) return steps(x.itemListElement); if (x.text) return [strip(String(x.text))]; return []; };
+/* nur öffentliche Webadressen abrufen, keine internen Adressen */
+const safeUrl = (u: URL) => /^https?:$/.test(u.protocol) && !/^(localhost|0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|.*\.(local|internal|localhost)$)/i.test(u.hostname) && !u.username && !u.password;
 async function fetchImage(u: string) {
   try {
+    if (!safeUrl(new URL(u))) return null;
     const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (Rezeptimport)" } });
     const ct = r.headers.get("content-type") || ""; if (!r.ok || !/^image\/(jpeg|png|webp)/.test(ct)) return null;
     const b = new Uint8Array(await r.arrayBuffer()); if (b.length > 3_000_000) return null;
@@ -117,9 +120,10 @@ Deno.serve(async (req) => {
   try {
     if (mode === "url") {
       let url: URL; try { url = new URL(String(body.url || "")); } catch { return j({ error: "bad_url" }, 400); }
-      if (!/^https?:$/.test(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/.test(url.hostname)) return j({ error: "bad_url" }, 400);
+      if (!safeUrl(url)) return j({ error: "bad_url" }, 400);
       const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Rezeptimport)", "Accept-Language": "de-DE,de;q=0.9" }, redirect: "follow" }).catch(() => null);
       if (!r || !r.ok) return j({ error: "fetch_failed", status: r ? r.status : null }, 502);
+      if (r.url && !safeUrl(new URL(r.url))) return j({ error: "bad_url" }, 400);
       const html = (await r.text()).slice(0, 3_000_000);
       for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
         let o: any; try { o = JSON.parse(m[1].trim()); } catch { continue; }
