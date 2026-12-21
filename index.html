@@ -122,10 +122,27 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .opt small{display:block;font-size:12px;color:var(--mut);margin-top:2px}.opt[aria-pressed=true]{border:2px solid var(--pri);background:var(--card)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--acc);color:#fff}
 .nut{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px;font-size:14px}
-.nut[hidden]{display:none}.nut h3{margin:0 0 6px;font-size:16px}.nut summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:8px}
-.nrow{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:2px 6px;padding:6px 0;border-top:1px solid var(--line)}.nrow small{display:block;color:var(--mut);font-size:13px}
-.nsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.nsug button{border:1px solid var(--line);background:var(--pri2);border-radius:99px;padding:4px 10px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
-.pw{background:#fff4e5;border:1px solid #f0c27a;color:#5a3a00;border-radius:12px;padding:8px 10px;margin:8px 0 0;font-size:13px}.pw b{display:block}.pw ul{margin:4px 0 0;padding-left:18px}
+.nut[hidden]{display:none}
+.nhd{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;font-size:16px;list-style:none}.nhd::-webkit-details-marker{display:none}
+.nhd b::before{content:'▸';display:inline-block;margin-right:6px;transition:transform .15s}#nutD[open]>.nhd b::before{transform:rotate(90deg)}
+.nsum{font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;background:light-dark(#fff1dc,#3a2a12);color:light-dark(#7a4a00,#ffcf8a)}.nsum.ok{background:light-dark(#e3f3e4,#16301a);color:var(--ok)}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0 8px}
+.ntile{border:1px solid var(--line);border-left-width:4px;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ntile.ok{border-left-color:var(--ok)}.ntile.no{border-left-color:#d98a1c}
+.nt{font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px}
+.nst{font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap}.nst.ok{background:light-dark(#e3f3e4,#16301a);color:var(--ok)}.nst.no{background:light-dark(#fff1dc,#3a2a12);color:light-dark(#8a5200,#ffcf8a)}.nst.chk{background:var(--pri2);color:var(--ink)}
+.nbig{font-size:22px;font-weight:800;line-height:1.1}.nbig small{font-size:12px;font-weight:400;color:var(--mut)}.nsub{color:var(--mut);font-size:12px}
+.ndots{display:flex;gap:3px}.ndot{flex:1;max-width:22px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;border:2px solid #d98a1c;color:light-dark(#8a5200,#ffcf8a)}
+.ndot.on{background:var(--ok);border-color:var(--ok);color:var(--card)}.ndot.off{border-style:dashed;border-color:var(--line);color:var(--mut)}
+.nbar{height:8px;border-radius:99px;background:var(--pri2);overflow:hidden}.nbar i{display:block;height:100%;border-radius:99px;background:var(--hd)}.ntile.no .nbar i{background:#d98a1c}
+.ninfo{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.ninfo span{background:var(--pri2);border-radius:99px;padding:4px 10px;font-size:13px}
+.npw{background:light-dark(#fff4e5,#33230f);border:1px solid light-dark(#f0c27a,#6b4a1a);border-radius:12px;padding:8px 10px;margin:0 0 8px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.npw.ok{background:light-dark(#eef7ee,#16301a);border-color:light-dark(#b9dfba,#2f5a32)}
+.npw button{background:none;border:0;padding:2px 0;font:inherit;font-size:13px;color:inherit;cursor:pointer;text-align:left;min-height:28px}
+.nsugs{margin:0 0 8px}.nsugs small{color:var(--mut)}.nsug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.nsug span{font-size:13px;color:var(--mut)}
+.nsug button{border:1px solid var(--line);background:var(--pri2);border-radius:99px;padding:4px 10px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.nmore{font-size:13px;color:var(--mut)}.nmore summary{cursor:pointer;min-height:32px;display:flex;align-items:center}.nmore ul{padding-left:18px;margin:4px 0}.nmore p{margin:4px 0}
+.pw{background:light-dark(#fff4e5,#33230f);border:1px solid light-dark(#f0c27a,#6b4a1a);color:light-dark(#5a3a00,#ffdca8);border-radius:12px;padding:8px 10px;margin:8px 0 0;font-size:13px}.pw b{display:block}.pw ul{margin:4px 0 0;padding-left:18px}
 .tag.warn{background:#c26a00}.ngr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .tag.soft{background:var(--pri2);color:var(--ink)}
 .rate{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px}
@@ -653,29 +670,48 @@ function warnHtml(r,short){const N=NUT();if(!N||!r||!N.preg())return '';const w=
   return `<div class="pw"><b>${m.length?'Schwangerschaft: besser meiden':'Schwangerschaft: bitte prüfen'}</b>${short?esc(w.map(x=>x.z).join(', ')):'<ul>'+w.map(x=>`<li>${esc(x.t)} <small>(${esc(x.z)}; ${esc(x.s.map(k=>N.SRC[k]).join(', '))})</small></li>`).join('')+'</ul>'}</div>`}
 function renderNut(){
   const N=NUT(),box=$('nut');if(!N){box.hidden=true;return}box.hidden=false;
-  const D=[];for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];if(r)D.push({i,r,g:N.groups(r)})}
+  const D=[];const all7=[];for(let i=0;i<7;i++){const f=info(i);const r=(!f.persons||skip(i))?null:byId[rid(i)];all7.push(r?{i,r,g:N.groups(r)}:null);if(r)D.push(all7[i])}
   const used=new Set(D.map(d=>d.r.id)),cnt=k=>D.filter(d=>d.g[k]).length;
-  const sug=k=>{const c=act().filter(r=>!used.has(r.id)&&N.groups(r)[k]&&!(isPreg()&&N.bad(r)));
-    for(let j=c.length-1;j>0;j--){const x=Math.floor(Math.random()*(j+1));[c[j],c[x]]=[c[x],c[j]]}
-    return c.length?`<div class="nsug">${c.slice(0,3).map(r=>`<button type="button" data-nrec="${esc(r.id)}">${esc(r.n)}</button>`).join('')}</div>`:''};
-  const row=(ok,t,sub,extra)=>`<div class="nrow"><span aria-hidden="true">${ok===true?'✅':ok===false?'⚠️':'ℹ️'}</span><div>${t}<small>${sub}</small>${extra||''}</div></div>`;
-  if(!D.length){box.innerHTML='<h3>Ausgewogen essen</h3><p class="none" style="margin:0">Noch keine Abendessen geplant.</p>';return}
-  const n=D.length,veg=cnt('gemuese'),noVeg=D.filter(d=>!d.g.gemuese).map(d=>DN[d.i]);
-  const hf=cnt('huelsen'),fi=cnt('fisch'),ff=cnt('fischfett'),vk=cnt('vollkorn'),nu=cnt('nuss'),mi=cnt('milch');
+  const sugL=k=>{const c=act().filter(r=>!used.has(r.id)&&N.groups(r)[k]&&!(isPreg()&&N.bad(r)));
+    for(let j=c.length-1;j>0;j--){const x=Math.floor(Math.random()*(j+1));[c[j],c[x]]=[c[x],c[j]]}return c.slice(0,3)};
+  const open=ls.get('nutOpen',true);
+  if(!D.length){box.innerHTML='<div class="nhd"><b>Ausgewogen essen</b></div><p class="none" style="margin:0">Noch keine Abendessen geplant.</p>';return}
+  const n=D.length,veg=cnt('gemuese'),hf=cnt('huelsen'),fi=cnt('fisch'),ff=cnt('fischfett');
   const noFish=members.length&&members.every(m=>(m.prefs||[]).some(p=>/vegan|vegetar|fisch/.test(p)));
   let mg=0,munk=false;for(const d of D){const x=N.meatG(d.r);if(x){mg+=x.g;munk=munk||x.unk}else if(d.g.fleisch)munk=true}
-  const rows=[
-    row(veg===n,`Gemüse an ${veg} von ${n} Abenden`,noVeg.length?'Ohne Gemüse: '+esc(noVeg.join(', '))+'. Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag.':'Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag.',veg<n?sug('gemuese'):''),
-    row(hf>=1,`Hülsenfrüchte: ${hf}×`,'DGE: mindestens 125 g pro Woche, z. B. Linsen, Bohnen, Kichererbsen.',hf<1?sug('huelsen'):''),
-    noFish?row(null,'Fisch: ernährt euch fischfrei','Gesund ins Leben empfiehlt Schwangeren ohne regelmäßigen fettreichen Meeresfisch ein DHA-Präparat. Bitte mit Ärztin, Arzt oder Hebamme klären.')
-      :row(fi>=1&&fi<=2,`Fisch: ${fi}×${fi?' (davon fettreich: '+ff+'×)':''}`,'Gesund ins Leben: 1 bis 2 Portionen Meeresfisch pro Woche, am besten fettreich wie Lachs, Hering, Makrele oder Sardine.',fi<1?sug('fischfett')||sug('fisch'):''),
-    row(null,`Vollkorn: ${vk}×`,'Die DGE empfiehlt, bei Getreideprodukten Vollkorn zu bevorzugen.'),
-    row(null,`Nüsse & Samen: ${nu}×`,'DGE: etwa 25 g Nüsse am Tag.'),
-    row(null,`Milchprodukte: ${mi}×`,'DGE: 2 Portionen am Tag. Milchprodukte liefern Jod, das in der Schwangerschaft besonders wichtig ist (Gesund ins Leben).')];
-  if(cnt('fleisch'))rows.push(row(mg<=300?(munk?null:true):false,`Fleisch & Wurst: ca. ${Math.round(mg)} g pro Person`,'DGE: höchstens 300 g pro Woche.'+(munk?' Ohne Mengen in Stück oder ohne Portionsangabe, daher eher mehr.':'')));
-  if(isPreg()){const w=D.filter(d=>N.warns(d.r).length);rows.push(row(!w.length,w.length?'Schwangerschaft: '+w.length+(w.length===1?' Gericht':' Gerichte')+' mit Hinweis':'Schwangerschaft: keine Hinweise',w.length?esc(w.map(d=>DN[d.i]+': '+d.r.n).join(' · '))+'. Details stehen am Tag und im Rezept.':'Keine kritischen Zutaten in den geplanten Gerichten erkannt.'))}
-  box.innerHTML=`<details${ls.get('nutOpen',true)?' open':''} id="nutD"><summary>Ausgewogen essen diese Woche</summary><p class="none" style="margin:0 0 4px">Bezieht sich nur auf die geplanten Abendessen. Gezählt wird, welche Lebensmittelgruppen in den Zutaten vorkommen, keine Nährwerte.</p>${rows.join('')}<p class="none" style="margin:8px 0 0;font-size:12px">${esc(N.SRCTXT)}</p></details>`;
-  $('nutD').addEventListener('toggle',e=>ls.set('nutOpen',e.target.open));
+  const st=ok=>ok?'<span class="nst ok">✓ erfüllt</span>':'<span class="nst no">! fehlt</span>';
+  const T=[],goals=[],miss=[];
+  /* Gemüse: ein Punkt pro Abend */
+  const dots=all7.map((d,i)=>`<span class="ndot${!d?' off':d.g.gemuese?' on':''}" title="${DN[i]}: ${!d?'nichts geplant':d.g.gemuese?'mit Gemüse':'ohne Gemüse'}">${DN[i][0]}</span>`).join('');
+  goals.push(veg===n);if(veg<n)miss.push(['gemuese','Gemüse']);
+  T.push(`<div class="ntile${veg===n?' ok':' no'}"><div class="nt">🥦 Gemüse ${st(veg===n)}</div><div class="nbig">${veg}<small> von ${n} Abenden</small></div><div class="ndots">${dots}</div></div>`);
+  goals.push(hf>=1);if(hf<1)miss.push(['huelsen','Hülsenfrüchte']);
+  T.push(`<div class="ntile${hf>=1?' ok':' no'}"><div class="nt">🫘 Hülsenfrüchte ${st(hf>=1)}</div><div class="nbig">${hf}×<small> Ziel: mind. 1×</small></div></div>`);
+  if(noFish)T.push(`<div class="ntile"><div class="nt">🐟 Fisch</div><div class="nbig">–<small> fischfrei</small></div><small class="nsub">DHA-Präparat mit Ärztin, Arzt oder Hebamme klären</small></div>`);
+  else{const ok=fi>=1&&fi<=2;goals.push(ok);if(fi<1)miss.push([ff||sugL('fischfett').length?'fischfett':'fisch','Fisch']);
+    T.push(`<div class="ntile${ok?' ok':' no'}"><div class="nt">🐟 Fisch ${ok?st(true):fi>2?'<span class="nst no">! zu oft</span>':st(false)}</div><div class="nbig">${fi}×<small> Ziel: 1–2×</small></div>${fi?`<small class="nsub">davon fettreich: ${ff}×</small>`:''}</div>`)}
+  if(cnt('fleisch')){const ok=mg<=300;goals.push(ok);const pc=Math.min(100,Math.round(mg/300*100));
+    T.push(`<div class="ntile${ok?' ok':' no'}"><div class="nt">🥩 Fleisch & Wurst ${ok?st(true):'<span class="nst no">! zu viel</span>'}</div><div class="nbig">${munk?'ca. ':''}${Math.round(mg)} g<small> von max. 300 g</small></div><div class="nbar"><i style="width:${pc}%"></i></div></div>`)}
+  const info3=[['🌾 Vollkorn','vollkorn'],['🥜 Nüsse & Samen','nuss'],['🥛 Milchprodukte','milch']].map(([t,k])=>`<span>${t} <b>${cnt(k)}×</b></span>`).join('');
+  let pw='';if(isPreg()){const w=D.filter(d=>N.warns(d.r).length);
+    pw=w.length?`<div class="npw"><b>🤰 Schwangerschaft: ${w.length} ${w.length===1?'Gericht':'Gerichte'} mit Hinweis</b>${w.map(d=>{const m=N.bad(d.r);return `<button type="button" data-nrec="${esc(d.r.id)}"><span class="nst ${m?'no':'chk'}">${m?'meiden':'prüfen'}</span> ${esc(DN[d.i].slice(0,2))}: ${esc(d.r.n)}</button>`}).join('')}</div>`
+      :'<div class="npw ok"><b>🤰 Schwangerschaft: keine kritischen Zutaten erkannt</b></div>'}
+  const sg=miss.map(([k,t])=>{const l=sugL(k);return l.length?`<div class="nsug"><span>${t}:</span>${l.map(r=>`<button type="button" data-nrec="${esc(r.id)}">${esc(r.n)}</button>`).join('')}</div>`:''}).join('');
+  const done=goals.filter(Boolean).length;
+  box.innerHTML=`<details${open?' open':''} id="nutD"><summary class="nhd"><b>Ausgewogen essen</b><span class="nsum${done===goals.length?' ok':''}">${done} von ${goals.length} Zielen erfüllt</span></summary>
+    <div class="ngrid">${T.join('')}</div>
+    <div class="ninfo">${info3}</div>
+    ${pw}
+    ${sg?`<div class="nsugs"><b>Ideen für Fehlendes</b> <small>(antippen öffnet das Rezept)</small>${sg}</div>`:''}
+    <details class="nmore"><summary>Worauf beruht das?</summary>
+      <p>Gezählt werden nur die geplanten Abendessen und welche Lebensmittelgruppen in den Zutaten vorkommen, keine Nährwerte.</p>
+      <ul><li>Gemüse: Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag, daher möglichst jeden Abend.</li>
+      <li>Hülsenfrüchte: DGE, mindestens 125 g pro Woche.</li>
+      <li>Fisch: Gesund ins Leben, 1 bis 2 Portionen Meeresfisch pro Woche, am besten fettreich (Lachs, Hering, Makrele, Sardine). Ohne regelmäßigen fettreichen Fisch wird Schwangeren ein DHA-Präparat empfohlen.</li>
+      <li>Fleisch & Wurst: DGE, höchstens 300 g pro Woche, berechnet pro Person aus den Mengen in Gramm${munk?'. Einige Mengen sind in Stück angegeben, daher eher mehr':''}.</li>
+      <li>Vollkorn bevorzugen, etwa 25 g Nüsse und 2 Portionen Milchprodukte am Tag (DGE). Milchprodukte liefern Jod (Gesund ins Leben).</li></ul>
+      <p>${esc(N.SRCTXT)}</p></details></details>`;
+  $('nutD').addEventListener('toggle',e=>{if(e.target.id==='nutD')ls.set('nutOpen',e.target.open)});
 }
 function renderWeek(){renderNut();
   $('days').innerHTML=days.map((d,i)=>{
