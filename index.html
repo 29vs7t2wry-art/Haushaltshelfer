@@ -825,8 +825,9 @@ function renderShop(){
   const list=shopList();
   const shown=list.filter(x=>!(hideDone&&checks[x.k]));
   $('shopInfo').textContent=list.filter(x=>!checks[x.k]).length+' von '+list.length+' offen';
-  const cats=[...new Set(shown.map(x=>x.c))];
-  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).map(x=>`<label class="it${checks[x.k]?' done':''}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.a?`<b>${esc(amtList(x))}</b>`:''}${x.man.length?`<button class="x" type="button" data-del="${esc(x.man.join(','))}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
+  /* offene Zutaten oben, abgehakte nach unten; Bereiche mit offenen Zutaten zuerst */
+  const c0=[...new Set(shown.map(x=>x.c))],cats=[...c0.filter(c=>shown.some(x=>x.c===c&&!checks[x.k])),...c0.filter(c=>!shown.some(x=>x.c===c&&!checks[x.k]))];
+  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).sort((p,q)=>(checks[p.k]?1:0)-(checks[q.k]?1:0)).map(x=>`<label class="it${checks[x.k]?' done':''}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.a?`<b>${esc(amtList(x))}</b>`:''}${x.man.length?`<button class="x" type="button" data-del="${esc(x.man.join(','))}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
   $('clearDone').textContent=hideDone?'Abgehakte zeigen':'Abgehakte ausblenden';
 }
 
