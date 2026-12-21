@@ -1460,7 +1460,7 @@ function fillWho(){
 function renderPeople(){
   const a=document.activeElement;if($('ppl').contains(a)&&a.tagName!=='BUTTON'){pplPending=true;return}
   pplPending=false;
-  const calOpts=c=>'<option value="">kein eigener Kalender</option>'+calList.filter(x=>x&&x.id&&!WEEKNUM(x)).map(x=>`<option value="${esc(x.id)}"${x.id===c?' selected':''}>${esc(x.primary?'Hauptkalender ('+mailName(x.summary||x.id)+')':mailName(x.summary||x.id))}</option>`).join('')+(c&&!calList.some(x=>x&&x.id===c)?`<option value="${esc(c)}" selected>${esc(mailName(c))}</option>`:'');
+  const calOpts=c=>'<option value="">kein eigener Kalender</option>'+calList.filter(x=>x&&x.id&&!WEEKNUM(x)&&(!/#holiday@group\.v\.calendar\.google\.com$/.test(x.id)||x.id===c)).map(x=>`<option value="${esc(x.id)}"${x.id===c?' selected':''}>${esc(x.primary?'Hauptkalender ('+mailName(x.summary||x.id)+')':mailName(x.summary||x.id))}</option>`).join('')+(c&&!calList.some(x=>x&&x.id===c)?`<option value="${esc(c)}" selected>${esc(mailName(c))}</option>`:'');
   $('ppl').innerHTML=members.map(m=>{const i=esc(m.id);return `<div class="cat" data-pid="${i}">
     <h3 style="display:flex;align-items:center;gap:8px"><i class="dot" style="background:${m.c};width:24px;height:24px"></i>${esc(m.name)}</h3>
     <div class="f"><label for="pn_${i}">Name</label><input id="pn_${i}" data-pf="name" value="${esc(m.name)}" autocomplete="off"></div>
