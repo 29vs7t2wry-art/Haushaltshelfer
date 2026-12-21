@@ -294,6 +294,12 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 .brow .lbl{font-weight:600}
 .brow .lbl small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.exf{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}.exf h3{margin:0}.exf .f{margin:0}
+.excat{display:flex;flex-wrap:wrap;gap:8px}.excat label{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-weight:600;background:var(--card)}
+.excat input{position:absolute;opacity:0;width:1px;height:1px}.excat label:has(input:checked){background:var(--pri);border-color:var(--pri);color:#fff}.excat label:has(input:focus-visible){outline:2px solid var(--hd);outline-offset:2px}
+.exrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.exf input[type=text],.exf input[type=date]{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-size:16px;box-sizing:border-box;color:inherit}
+.tx .x{border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer;min-width:32px;min-height:32px}
 .tx{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
 .tx .amt{font-weight:600;text-align:right;white-space:nowrap}
 .tx select{grid-column:2/4;min-height:40px;font-size:14px}
@@ -303,6 +309,17 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:10px 0}
 </style>
 <section id="p-budget" hidden>
+  <form class="card exf" id="exForm">
+    <h3>Ausgabe eintragen</h3>
+    <div class="excat" id="exCat" role="radiogroup" aria-label="Kategorie"></div>
+    <div class="exrow">
+      <div class="f"><label for="exAmt">Betrag in €</label><input id="exAmt" type="text" inputmode="decimal" placeholder="z. B. 23,50" autocomplete="off" required></div>
+      <div class="f"><label for="exDate">Datum</label><input id="exDate" type="date" required></div>
+    </div>
+    <div class="f"><label for="exNote">Bemerkung</label><input id="exNote" type="text" placeholder="z. B. Wocheneinkauf bei REWE" autocomplete="off"></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" type="submit">Speichern</button><span class="none" id="exMsg" role="status"></span></div>
+    <p class="note" style="margin:0">Eingetragene Ausgaben werden gemeinsam im Haushalt gespeichert und erscheinen unten im jeweiligen Monat.</p>
+  </form>
   <div class="card" id="importCard">
     <h3>Kontoumsätze importieren</h3>
     <label class="drop" id="drop">
@@ -812,10 +829,15 @@ const CATS=[
  ['Freizeit',/restaurant|kino|lieferando|bar |cafe|café|sport|fitness/i],
  ['Kind',/windel|baby|kita|kinder/i]
 ];
-const CATN=CATS.map(c=>c[0]).concat(['Sonstiges','Einnahmen']);
+const EXC=['Lebensmittel','Haushalt','Reisekosten','Urlaub','Essen gehen'];
+const CATN=[...new Set([...CATS.map(c=>c[0]),...EXC,'Sonstiges','Einnahmen'])];
+let expenses=ls.get('expenses',[]);
+/* eingetragene Ausgaben als Umsätze darstellen (Betrag negativ) */
+const exTx=()=>expenses.filter(e=>e&&e.d&&e.a>0).map(e=>({id:'ex_'+e.id,exId:e.id,d:e.d,a:-e.a,p:e.cat,x:e.note||'',man:true,cat:e.cat}));
+const allTx=()=>txs.concat(exTx());
 let txs=ls.get('txs',[]),over=ls.get('over',{}),budg=ls.get('budg',{}),csv=null;
 const guessCat=t=>{if(t.a>0)return 'Einnahmen';const s=(t.p+' '+t.x);for(const [n,re] of CATS)if(re.test(s))return n;return 'Sonstiges'};
-const catOf=t=>over[t.id]||guessCat(t);
+const catOf=t=>t.man?(over[t.id]||t.cat):over[t.id]||guessCat(t);
 function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
 function parseCSV(txt){
   txt=txt.replace(/^\uFEFF/,'');
@@ -874,18 +896,18 @@ function demo(){
   ls.set('txs',txs);renderBudget(true);
 }
 function renderBudget(latest){
-  const months=[...new Set(txs.map(t=>t.d.slice(0,7)))].sort().reverse();
+  const AT=allTx();const months=[...new Set(AT.map(t=>t.d.slice(0,7)))].sort().reverse();
   const cur=$('month').value;
   $('month').innerHTML=months.length?months.map(m=>`<option value="${m}">${esc(new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'}))}</option>`).join(''):'<option value="">Noch keine Umsätze</option>';
   if(!latest&&months.includes(cur))$('month').value=cur;
-  const mo=$('month').value;const list=txs.filter(t=>t.d.startsWith(mo)).sort((a,b)=>b.d.localeCompare(a.d));
+  const mo=$('month').value;const list=AT.filter(t=>t.d.startsWith(mo)).sort((a,b)=>b.d.localeCompare(a.d));
   const inc=list.filter(t=>t.a>0).reduce((s,t)=>s+t.a,0),out=-list.filter(t=>t.a<0).reduce((s,t)=>s+t.a,0);
   $('txInfo').textContent=txs.length?txs.length+' Umsätze gespeichert':'';
   $('kpis').innerHTML=[['Einnahmen',eur(inc),'pos'],['Ausgaben',eur(out),'neg'],['Übrig',eur(inc-out),inc-out<0?'neg':'pos']].map(k=>`<div class="kpi"><small>${k[0]}</small><b class="${k[2]}">${k[1]}</b></div>`).join('');
   const spent={};list.forEach(t=>{const c=catOf(t);if(c!=='Einnahmen')spent[c]=(spent[c]||0)-t.a});
   const cats=CATN.filter(c=>c!=='Einnahmen'&&(spent[c]||budg[c]));
   $('budgets').innerHTML=cats.length?cats.sort((a,b)=>(spent[b]||0)-(spent[a]||0)).map(c=>{const s=Math.max(0,spent[c]||0),b=+budg[c]||0,p=b?Math.min(100,s/b*100):(s?100:0);return `<div class="brow"><div class="lbl">${esc(c)}<small>${esc(eur(s))}${b?' von '+esc(eur(b)):''}</small></div><div class="track"><i class="${b&&s>b?'over':''}" style="width:${p}%"></i></div><input type="number" min="0" step="10" inputmode="decimal" id="b_${esc(c.replace(/\W/g,'_'))}" data-bcat="${esc(c)}" value="${b||''}" placeholder="€" aria-label="Budget ${esc(c)}"></div>`}).join(''):'<p class="none">Importiere Umsätze oder lade Beispielumsätze, um Budgets zu sehen.</p>';
-  $('txs').innerHTML=list.length?list.slice(0,200).map(t=>`<div class="tx"><span class="d">${esc(fdate(t.d).slice(0,6))}</span><span>${esc(t.p||t.x||'–')}${t.p&&t.x?`<br><small class="none">${esc(t.x.slice(0,80))}</small>`:''}</span><span class="amt ${t.a<0?'neg':'pos'}">${esc(eur(t.a))}</span><select data-tx="${esc(t.id)}" aria-label="Kategorie">${CATN.map(c=>`<option${c===catOf(t)?' selected':''}>${esc(c)}</option>`).join('')}</select></div>`).join(''):'<p class="none">Keine Umsätze in diesem Monat.</p>';
+  $('txs').innerHTML=list.length?list.slice(0,200).map(t=>`<div class="tx"><span class="d">${esc(fdate(t.d).slice(0,6))}</span><span>${esc(t.p||t.x||'–')}${t.p&&t.x?`<br><small class="none">${esc(t.x.slice(0,80))}</small>`:''}</span><span class="amt ${t.a<0?'neg':'pos'}">${esc(eur(t.a))}${t.man?`<button type="button" class="x" data-exdel="${esc(t.exId)}" aria-label="Ausgabe löschen">×</button>`:''}</span><select data-tx="${esc(t.id)}" aria-label="Kategorie">${CATN.map(c=>`<option${c===catOf(t)?' selected':''}>${esc(c)}</option>`).join('')}</select></div>`).join(''):'<p class="none">Keine Umsätze in diesem Monat.</p>';
 }
 
 /* ---------- Verträge ---------- */
@@ -1101,6 +1123,18 @@ $('demoTx').addEventListener('click',demo);
 let clearArm=false;
 $('clearTx').addEventListener('click',()=>{if(!clearArm){clearArm=true;$('clearTx').textContent='Wirklich alle löschen?';setTimeout(()=>{clearArm=false;$('clearTx').textContent='Alle Umsätze löschen'},4000);return}clearArm=false;txs=[];over={};ls.set('txs',txs);ls.set('over',over);$('clearTx').textContent='Alle Umsätze löschen';renderBudget(true)});
 $('month').addEventListener('change',()=>renderBudget());
+$('exCat').innerHTML=EXC.map((c,i)=>`<label><input type="radio" name="exCat" value="${esc(c)}"${i===0?' checked':''}>${esc(c)}</label>`).join('');
+$('exDate').value=todayIso;
+$('exForm').addEventListener('submit',e=>{e.preventDefault();const a=num($('exAmt').value),cat=(document.querySelector('input[name=exCat]:checked')||{}).value,d=$('exDate').value;
+  if(!cat){$('exMsg').textContent='Bitte eine Kategorie wählen.';return}
+  if(!(a>0)){$('exMsg').textContent='Bitte einen Betrag größer als 0 eingeben.';$('exAmt').focus();return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$('exMsg').textContent='Bitte ein Datum wählen.';return}
+  const o={id:uid(),cat,a:Math.round(a*100)/100,note:$('exNote').value.trim(),d,ts:Date.now()};expenses.push(o);if(!db)ls.set('expenses',expenses);save('expenses/'+o.id,o);
+  $('exMsg').textContent=eur(o.a)+' für '+cat+' gespeichert.';$('exAmt').value='';$('exNote').value='';renderBudget();$('month').value=d.slice(0,7);renderBudget()});
+let exArm=null;
+$('txs').addEventListener('click',e=>{const b=e.target.closest('[data-exdel]');if(!b)return;const id=b.dataset.exdel;
+  if(exArm!==id){exArm=id;b.textContent='löschen?';setTimeout(()=>{if(exArm===id){exArm=null;b.textContent='×'}},4000);return}
+  exArm=null;const mo=$('month').value;expenses=expenses.filter(x=>x.id!==id);if(!db)ls.set('expenses',expenses);del('expenses/'+id);renderBudget();if([...$('month').options].some(o=>o.value===mo)){$('month').value=mo;renderBudget()}});
 $('txs').addEventListener('change',e=>{const s=e.target.closest('select[data-tx]');if(!s)return;over[s.dataset.tx]=s.value;ls.set('over',over);renderBudget()});
 $('budgets').addEventListener('change',e=>{const i=e.target.closest('input[data-bcat]');if(!i)return;budg[i.dataset.bcat]=+i.value||0;ls.set('budg',budg);renderBudget()});
 
@@ -1543,6 +1577,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   db.collection('checks').onSnapshot(s=>{checks={};s.docs.forEach(d=>{const v=d.data();if(v)checks[v.k]=!!v.done});renderShop()},()=>{});
   db.collection('shoplists').onSnapshot(s=>{shopLists=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
+  db.collection('expenses').onSnapshot(s=>{const mo=$('month').value;expenses=s.docs.map(d=>d.data()).filter(v=>v&&v.id);renderBudget();if(mo&&[...$('month').options].some(o=>o.value===mo)){$('month').value=mo;renderBudget()}},()=>{});
   db.collection('todos').onSnapshot(s=>{todos=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id);renderTodos()},()=>{});
   db.collection('contracts').onSnapshot(s=>{contracts=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderContracts()},()=>{});
   db.collection('calcolors').onSnapshot(s=>{calColors={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v.cal==='string'&&/^#[0-9a-f]{6}$/i.test(v.c||''))calColors[v.cal]=v.c});if(calList.length)renderCals(calList);renderCal()},()=>{});
