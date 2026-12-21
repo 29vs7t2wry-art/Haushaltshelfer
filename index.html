@@ -305,6 +305,7 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 .brow .lbl small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
 .wl{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;color:var(--mut);margin:0 0 8px;cursor:pointer}.wl[hidden]{display:none}.wl input{width:20px;height:20px}
+#syncBadge{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;max-width:calc(100% - 24px);background:#3a2a12;color:#ffe2b3;border-radius:12px;padding:8px 14px;font-size:14px;box-shadow:0 4px 16px #0004}#syncBadge[hidden]{display:none}
 .exf{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}.exf h3{margin:0}.exf .f{margin:0}
 .excat{display:flex;flex-wrap:wrap;gap:8px}.excat label{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-weight:600;background:var(--card)}
 .excat input{position:absolute;opacity:0;width:1px;height:1px}.excat label:has(input:checked){background:var(--pri);border-color:var(--pri);color:#fff}.excat label:has(input:focus-visible){outline:2px solid var(--hd);outline-offset:2px}
@@ -578,7 +579,8 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="app-google.js?v=20"></script>
-<script src="app-supabase.js?v=19"></script>
+<script src="app-supabase.js?v=20"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script src="fin.js?v=25"></script>
 <script src="baby-weeks.js?v=1"></script>
 <script src="baby.js?v=1"></script>
