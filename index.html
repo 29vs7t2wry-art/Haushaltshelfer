@@ -140,6 +140,11 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .ndots{display:flex;gap:3px}.ndot{flex:1;max-width:22px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;border:2px solid #d98a1c;color:light-dark(#8a5200,#ffcf8a)}
 .ndot.on{background:var(--ok);border-color:var(--ok);color:var(--card)}.ndot.off{border-style:dashed;border-color:var(--line);color:var(--mut)}
 .nbar{height:8px;border-radius:99px;background:var(--pri2);overflow:hidden}.nbar i{display:block;height:100%;border-radius:99px;background:var(--hd)}.ntile.no .nbar i{background:#d98a1c}
+.ndot.info{border-color:var(--line);color:var(--mut)}.ndot.info.on{background:var(--hd);border-color:var(--hd);color:var(--card)}
+.nx{border-top:1px solid var(--line);padding-top:8px;margin:0 0 8px}.nxg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.nxg button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 10px;min-height:36px;font:inherit;font-size:13px;cursor:pointer;color:inherit}.nxg button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+.nxf{display:flex;flex-wrap:wrap;gap:6px}.nxf select,.nxf input{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;padding:4px 8px;font-size:15px}.nxf input{flex:1 1 140px}.nxf .btn{min-height:40px}
+.nxl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.nxl span{display:inline-flex;align-items:center;gap:2px;background:var(--pri2);border-radius:99px;padding:2px 4px 2px 10px;font-size:13px}.nxl button{border:0;background:none;color:var(--mut);font-size:18px;min-width:28px;min-height:28px;cursor:pointer}
 .ninfo{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.ninfo span{background:var(--pri2);border-radius:99px;padding:4px 10px;font-size:13px}
 .npw{background:light-dark(#fff4e5,#33230f);border:1px solid light-dark(#f0c27a,#6b4a1a);border-radius:12px;padding:8px 10px;margin:0 0 8px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .npw.ok{background:light-dark(#eef7ee,#16301a);border-color:light-dark(#b9dfba,#2f5a32)}
@@ -692,23 +697,31 @@ window.hhRerender=()=>{autoPlan=auto();all();renderRecs()};
 function warnHtml(r,short){const N=NUT();if(!N||!r||!N.preg())return '';const w=N.warns(r);if(!w.length)return '';
   const m=w.filter(x=>x.lv==='meiden');
   return `<div class="pw"><b>${m.length?'Schwangerschaft: besser meiden':'Schwangerschaft: bitte prüfen'}</b>${short?esc(w.map(x=>x.z).join(', ')):'<ul>'+w.map(x=>`<li>${esc(x.t)} <small>(${esc(x.z)}; ${esc(x.s.map(k=>N.SRC[k]).join(', '))})</small></li>`).join('')+'</ul>'}</div>`}
+/* Zwischendurch gegessen (händisch), docs nutx/<id> {d,g,t,ts} */
+let nutx=ls.get('nutx',[]);
+const NX=[['obst','🍎 Obst'],['gemuese','🥦 Gemüse'],['nuss','🥜 Nüsse & Samen'],['milch','🥛 Milchprodukte'],['vollkorn','🌾 Vollkorn'],['huelsen','🫘 Hülsenfrüchte'],['fisch','🐟 Fisch']];
+let nxG='obst';
 function renderNut(){
   const N=NUT(),box=$('nut');if(!N){box.hidden=true;return}box.hidden=false;
   const D=[];const all7=[];for(let i=0;i<7;i++){const f=info(i);const r=(!f.persons||skip(i))?null:byId[rid(i)];all7.push(r?{i,r,g:N.groups(r)}:null);if(r)D.push(all7[i])}
-  const used=new Set(D.map(d=>d.r.id)),cnt=k=>D.filter(d=>d.g[k]).length;
+  const wk7=days.map(d=>iso(d)),X=nutx.filter(x=>x&&wk7.includes(x.d)).sort((a,b)=>a.d.localeCompare(b.d)||a.ts-b.ts);
+  const xc=k=>X.filter(x=>x.g===k||(k==='fischfett'&&false)).length,xday=(k,i)=>X.some(x=>x.g===k&&x.d===wk7[i]);
+  const used=new Set(D.map(d=>d.r.id)),cnt=k=>D.filter(d=>d.g[k]).length+xc(k);
   const sugL=k=>{const c=act().filter(r=>!used.has(r.id)&&N.groups(r)[k]&&!(isPreg()&&N.bad(r)));
     for(let j=c.length-1;j>0;j--){const x=Math.floor(Math.random()*(j+1));[c[j],c[x]]=[c[x],c[j]]}return c.slice(0,3)};
   const open=ls.get('nutOpen',true);
-  if(!D.length){box.innerHTML='<div class="nhd"><b>Ausgewogen essen</b></div><p class="none" style="margin:0">Noch keine Abendessen geplant.</p>';return}
-  const n=D.length,veg=cnt('gemuese'),hf=cnt('huelsen'),fi=cnt('fisch'),ff=cnt('fischfett');
+  const vday=i=>!!(all7[i]&&all7[i].g.gemuese)||xday('gemuese',i),oday=i=>!!(all7[i]&&all7[i].g.obst)||xday('obst',i);
+  const n=Math.max(D.length,[0,1,2,3,4,5,6].filter(i=>!all7[i]&&vday(i)).length+D.length),vegD=[0,1,2,3,4,5,6].filter(vday).length,veg=vegD,ob=cnt('obst'),hf=cnt('huelsen'),fi=cnt('fisch'),ff=cnt('fischfett');
   const noFish=members.length&&members.every(m=>(m.prefs||[]).some(p=>/vegan|vegetar|fisch/.test(p)));
   let mg=0,munk=false;for(const d of D){const x=N.meatG(d.r);if(x){mg+=x.g;munk=munk||x.unk}else if(d.g.fleisch)munk=true}
   const st=ok=>ok?'<span class="nst ok">✓ erfüllt</span>':'<span class="nst no">! fehlt</span>';
   const T=[],goals=[],miss=[];
   /* Gemüse: ein Punkt pro Abend */
-  const dots=all7.map((d,i)=>`<span class="ndot${!d?' off':d.g.gemuese?' on':''}" title="${DN[i]}: ${!d?'nichts geplant':d.g.gemuese?'mit Gemüse':'ohne Gemüse'}">${DN[i][0]}</span>`).join('');
-  goals.push(veg===n);if(veg<n)miss.push(['gemuese','Gemüse']);
-  T.push(`<div class="ntile${veg===n?' ok':' no'}"><div class="nt">🥦 Gemüse ${st(veg===n)}</div><div class="nbig">${veg}<small> von ${n} Abenden</small></div><div class="ndots">${dots}</div></div>`);
+  const dots=all7.map((d,i)=>{const on=vday(i);return `<span class="ndot${on?' on':!d?' off':''}" title="${DN[i]}: ${on?'mit Gemüse':!d?'nichts geplant':'ohne Gemüse'}">${DN[i][0]}</span>`}).join('');
+  const vok=n>0&&veg>=n;goals.push(vok);if(!vok)miss.push(['gemuese','Gemüse']);
+  T.push(`<div class="ntile${vok?' ok':' no'}"><div class="nt">🥦 Gemüse ${st(vok)}</div><div class="nbig">${veg}<small> von ${n} Tagen</small></div><div class="ndots">${dots}</div></div>`);
+  const odots=[0,1,2,3,4,5,6].map(i=>`<span class="ndot info${oday(i)?' on':''}" title="${DN[i]}: ${oday(i)?'mit Obst':'ohne Obst'}">${DN[i][0]}</span>`).join('');
+  T.push(`<div class="ntile"><div class="nt">🍎 Obst</div><div class="nbig">${ob}×<small> diese Woche</small></div><div class="ndots">${odots}</div></div>`);
   goals.push(hf>=1);if(hf<1)miss.push(['huelsen','Hülsenfrüchte']);
   T.push(`<div class="ntile${hf>=1?' ok':' no'}"><div class="nt">🫘 Hülsenfrüchte ${st(hf>=1)}</div><div class="nbig">${hf}×<small> Ziel: mind. 1×</small></div></div>`);
   if(noFish)T.push(`<div class="ntile"><div class="nt">🐟 Fisch</div><div class="nbig">–<small> fischfrei</small></div><small class="nsub">DHA-Präparat mit Ärztin, Arzt oder Hebamme klären</small></div>`);
@@ -716,6 +729,7 @@ function renderNut(){
     T.push(`<div class="ntile${ok?' ok':' no'}"><div class="nt">🐟 Fisch ${ok?st(true):fi>2?'<span class="nst no">! zu oft</span>':st(false)}</div><div class="nbig">${fi}×<small> Ziel: 1–2×</small></div>${fi?`<small class="nsub">davon fettreich: ${ff}×</small>`:''}</div>`)}
   if(cnt('fleisch')){const ok=mg<=300;goals.push(ok);const pc=Math.min(100,Math.round(mg/300*100));
     T.push(`<div class="ntile${ok?' ok':' no'}"><div class="nt">🥩 Fleisch & Wurst ${ok?st(true):'<span class="nst no">! zu viel</span>'}</div><div class="nbig">${munk?'ca. ':''}${Math.round(mg)} g<small> von max. 300 g</small></div><div class="nbar"><i style="width:${pc}%"></i></div></div>`)}
+  if(!D.length&&!X.length){T.length=0;goals.length=0;miss.length=0}
   const info3=[['🌾 Vollkorn','vollkorn'],['🥜 Nüsse & Samen','nuss'],['🥛 Milchprodukte','milch']].map(([t,k])=>`<span>${t} <b>${cnt(k)}×</b></span>`).join('');
   let pw='';if(isPreg()){const w=D.filter(d=>N.warns(d.r).length);
     pw=w.length?`<div class="npw"><b>🤰 Schwangerschaft: ${w.length} ${w.length===1?'Gericht':'Gerichte'} mit Hinweis</b>${w.map(d=>{const m=N.bad(d.r);return `<button type="button" data-nrec="${esc(d.r.id)}"><span class="nst ${m?'no':'chk'}">${m?'meiden':'prüfen'}</span> ${esc(DN[d.i].slice(0,2))}: ${esc(d.r.n)}</button>`}).join('')}</div>`
@@ -723,19 +737,25 @@ function renderNut(){
   const sg=miss.map(([k,t])=>{const l=sugL(k);return l.length?`<div class="nsug"><span>${t}:</span>${l.map(r=>`<button type="button" data-nrec="${esc(r.id)}">${esc(r.n)}</button>`).join('')}</div>`:''}).join('');
   const done=goals.filter(Boolean).length;
   box.innerHTML=`<details${open?' open':''} id="nutD"><summary class="nhd"><b>Ausgewogen essen</b><span class="nsum${done===goals.length?' ok':''}">${done} von ${goals.length} Zielen erfüllt</span></summary>
-    <div class="ngrid">${T.join('')}</div>
+    ${T.length?`<div class="ngrid">${T.join('')}</div>`:'<p class="none" style="margin:8px 0">Noch keine Abendessen geplant.</p>'}
     <div class="ninfo">${info3}</div>
     ${pw}
     ${sg?`<div class="nsugs"><b>Ideen für Fehlendes</b> <small>(antippen öffnet das Rezept)</small>${sg}</div>`:''}
+    <div class="nx"><b>Zwischendurch gegessen</b>
+      <div class="nxg">${NX.map(([k,t])=>`<button type="button" data-nxg="${k}" aria-pressed="${k===nxG}">${t}</button>`).join('')}</div>
+      <form class="nxf" id="nxForm"><select id="nxDay" aria-label="Tag">${wk7.map((d,i)=>`<option value="${d}"${d===(wk7.includes(todayIso)?todayIso:wk7[0])?' selected':''}>${DN[i]}</option>`).join('')}</select><input id="nxText" placeholder="z. B. Banane, Handvoll Nüsse" aria-label="Was gegessen" autocomplete="off"><button class="btn" type="submit">Hinzufügen</button></form>
+      ${X.length?`<div class="nxl">${X.map(x=>`<span>${esc(DN[wk7.indexOf(x.d)].slice(0,2))}: ${esc((NX.find(n=>n[0]===x.g)||['',''])[1])}${x.t?' · '+esc(x.t):''}<button type="button" data-nxdel="${esc(x.id)}" aria-label="Eintrag löschen">×</button></span>`).join('')}</div>`:''}
+    </div>
     <details class="nmore"><summary>Worauf beruht das?</summary>
-      <p>Gezählt werden nur die geplanten Abendessen und welche Lebensmittelgruppen in den Zutaten vorkommen, keine Nährwerte.</p>
-      <ul><li>Gemüse: Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag, daher möglichst jeden Abend.</li>
+      <p>Gezählt werden die geplanten Abendessen (welche Lebensmittelgruppen in den Zutaten vorkommen) und was ihr unter „Zwischendurch gegessen“ eintragt, keine Nährwerte. Ein Eintrag zählt einmal.</p>
+      <ul><li>Obst und Gemüse: Die DGE empfiehlt zusammen 5 Portionen am Tag, daher möglichst jeden Tag Gemüse. Für Obst allein nennt die DGE kein eigenes Ziel mehr, deshalb wird es nur gezählt.</li>
       <li>Hülsenfrüchte: DGE, mindestens 125 g pro Woche.</li>
       <li>Fisch: Gesund ins Leben, 1 bis 2 Portionen Meeresfisch pro Woche, am besten fettreich (Lachs, Hering, Makrele, Sardine). Ohne regelmäßigen fettreichen Fisch wird Schwangeren ein DHA-Präparat empfohlen.</li>
       <li>Fleisch & Wurst: DGE, höchstens 300 g pro Woche, berechnet pro Person aus den Mengen in Gramm${munk?'. Einige Mengen sind in Stück angegeben, daher eher mehr':''}.</li>
       <li>Vollkorn bevorzugen, etwa 25 g Nüsse und 2 Portionen Milchprodukte am Tag (DGE). Milchprodukte liefern Jod (Gesund ins Leben).</li></ul>
       <p>${esc(N.SRCTXT)}</p></details></details>`;
   $('nutD').addEventListener('toggle',e=>{if(e.target.id==='nutD')ls.set('nutOpen',e.target.open)});
+  $('nxForm').addEventListener('submit',e=>{e.preventDefault();const o={id:uid(),d:$('nxDay').value,g:nxG,t:$('nxText').value.trim().slice(0,80),ts:Date.now()};nutx.push(o);if(!db)ls.set('nutx',nutx);save('nutx/'+o.id,o);renderNut()});
 }
 function renderWeek(){renderNut();
   $('days').innerHTML=days.map((d,i)=>{
@@ -1004,7 +1024,9 @@ $('days').addEventListener('change',e=>{
   const w=e.target.closest('select[data-rwhy]');
   if(w){const k=w.dataset.rwhy;if(ratings[k]){ratings[k]={...ratings[k],why:w.value,ts:Date.now()};saveRating(k)}return}
   const s=e.target.closest('select[data-i]');if(!s||!s.value)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,aiOpts[d]?{date:d,r:s.value,opts:aiOpts[d]}:{date:d,r:s.value})});
-$('nut').addEventListener('click',e=>{const b=e.target.closest('[data-nrec]');if(b)openRec(b.dataset.nrec)});
+$('nut').addEventListener('click',e=>{const b=e.target.closest('[data-nrec]');if(b){openRec(b.dataset.nrec);return}
+  const g=e.target.closest('[data-nxg]');if(g){nxG=g.dataset.nxg;const t=$('nxText').value,dv=$('nxDay').value;renderNut();$('nxText').value=t;$('nxDay').value=dv;$('nxText').focus();return}
+  const x=e.target.closest('[data-nxdel]');if(x){const id=x.dataset.nxdel;nutx=nutx.filter(v=>v.id!==id);if(!db)ls.set('nutx',nutx);del('nutx/'+id);renderNut()}});
 $('days').addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if(c){clearDay(iso(days[+c.dataset.clr]));all();return}
   const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
   const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
@@ -1592,6 +1614,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   db.collection('checks').onSnapshot(s=>{checks={};s.docs.forEach(d=>{const v=d.data();if(v)checks[v.k]=!!v.done});renderShop()},()=>{});
   db.collection('shoplists').onSnapshot(s=>{shopLists=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
+  db.collection('nutx').onSnapshot(s=>{nutx=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.d&&v.g);renderNut()},()=>{});
   db.collection('expenses').onSnapshot(s=>{const mo=$('month').value;expenses=s.docs.map(d=>d.data()).filter(v=>v&&v.id);renderBudget();if(mo&&[...$('month').options].some(o=>o.value===mo)){$('month').value=mo;renderBudget()}},()=>{});
   db.collection('todos').onSnapshot(s=>{todos=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id);renderTodos()},()=>{});
   db.collection('contracts').onSnapshot(s=>{contracts=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderContracts()},()=>{});
