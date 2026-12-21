@@ -121,6 +121,12 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .opt{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;min-height:44px}
 .opt small{display:block;font-size:12px;color:var(--mut);margin-top:2px}.opt[aria-pressed=true]{border:2px solid var(--pri);background:var(--card)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--acc);color:#fff}
+.nut{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+.nut[hidden]{display:none}.nut h3{margin:0 0 6px;font-size:16px}.nut summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:8px}
+.nrow{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:2px 6px;padding:6px 0;border-top:1px solid var(--line)}.nrow small{display:block;color:var(--mut);font-size:13px}
+.nsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.nsug button{border:1px solid var(--line);background:var(--pri2);border-radius:99px;padding:4px 10px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.pw{background:#fff4e5;border:1px solid #f0c27a;color:#5a3a00;border-radius:12px;padding:8px 10px;margin:8px 0 0;font-size:13px}.pw b{display:block}.pw ul{margin:4px 0 0;padding-left:18px}
+.tag.warn{background:#c26a00}.ngr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .tag.soft{background:var(--pri2);color:var(--ink)}
 .rate{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px}
 .rate>span{width:100%;color:var(--mut)}
@@ -159,6 +165,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
   </div>
   <div class="ai" id="aiBox" hidden><b>Was Claude über euren Geschmack weiß:</b> <span id="aiProfile"></span></div>
   <p class="none" id="aiMsg" role="status" style="margin:0 0 12px"></p>
+  <div class="nut" id="nut"></div>
   <div class="days" id="days"></div>
   <p class="note">Beispieldaten: Personen und Rezepte sind ausgedacht. <span id="evSrc"></span></p>
   <p class="note">Bewertet nach dem Essen, wie es war. Claude bekommt bei jedem neuen Plan die Termine, die Rezepte und eure Bewertungen und lernt so mit. Claude wählt nur Rezepte aus eurer Liste. Der Knopf erscheint, sobald die Verbindung zu Claude eingerichtet ist.</p>
@@ -493,6 +500,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
       </div>
       <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
       <div id="rdSt"></div>
+      <div id="rdNut"></div>
       <div id="rdBody"></div>
       <p style="margin:20px 0 0;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost" type="button" id="rdDel">Rezept löschen</button></p>
     </div>
@@ -528,6 +536,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 <script src="fin.js?v=25"></script>
 <script src="baby-weeks.js?v=1"></script>
 <script src="baby.js?v=1"></script>
+<script src="nutrition.js?v=1"></script>
 <script>
 {
 const SAMPLE_M=[{id:'a',name:'Anna',c:'#e4572e'},{id:'b',name:'Ben',c:'#2e86ab'},{id:'c',name:'Lea',c:'#5a9e2f'}];
@@ -564,6 +573,8 @@ let R=[
 ];
 let byId=Object.fromEntries(R.map(r=>[r.id,r]));const SAMPLE_R=R;
 const act=()=>{const a=R.filter(r=>r.st!=='archiv');return a.length?a:R};
+/* in der Schwangerschaft Rezepte mit „meiden“-Hinweis nur nehmen, wenn sonst nichts passt */
+const actP=()=>{const a=act();if(!window.hhNut||!window.hhNut.preg())return a;const b=a.filter(r=>!window.hhNut.bad(r));return b.length>=3?b:a};
 let EV={0:[{p:'b',t:'Training bis 19:30',typ:'spaet'}],1:[{p:'a',t:'Geschäftsessen',typ:'weg'}],3:[{p:'c',t:'Chorprobe 18–20 Uhr',typ:'weg'},{p:'a',t:'Termin bis 18:45',typ:'spaet'}],4:[{p:'b',t:'Kino mit Freunden',typ:'weg'}],5:[{p:null,t:'Besuch zum Abendessen',typ:'gaeste',n:2}]};
 const DN=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const SAMPLE_EV=EV;let calLive=false;
@@ -608,7 +619,7 @@ function auto(){
   const used=new Set(),out=[];
   for(let i=0;i<7;i++){
     const f=info(i);
-    const A=act();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
+    const A=actP();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
     const okp=c.filter(r=>f.home.every(m=>fits(r,m)));if(okp.length)c=okp;
     if(!f.quick&&!f.weekend)c.sort((a,b)=>(a.t??999)-(b.t??999));
     if(f.weekend)c.sort((a,b)=>(b.t??0)-(a.t??0));
@@ -634,7 +645,39 @@ function why(f,r){
 }
 function optsHtml(i,d){const k=iso(d),o=(aiOpts[k]||[]).filter(x=>byId[x.r]);if(!o.length)return '';
   return `<div class="opts"><span class="ol">${(o[0].src==='auto'?(pend(i)?'Vorschläge, bitte eins wählen:':'Vorschläge:'):(pend(i)?'Claude schlägt vor, bitte eins wählen:':'Vorschläge von Claude:'))}</span>${o.map((x,j)=>{const r=byId[x.r],on=plan[k]===x.r;return `<button type="button" class="opt" data-opt="${k}" data-oj="${j}" aria-pressed="${on}"><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${x.why?' · '+esc(x.why):''}</small></button>`}).join('')}</div>`}
-function renderWeek(){
+const NUT=()=>window.hhNut;
+const isPreg=()=>!!(NUT()&&NUT().preg());
+window.hhRerender=()=>{autoPlan=auto();all();renderRecs()};
+function warnHtml(r,short){const N=NUT();if(!N||!r||!N.preg())return '';const w=N.warns(r);if(!w.length)return '';
+  const m=w.filter(x=>x.lv==='meiden');
+  return `<div class="pw"><b>${m.length?'Schwangerschaft: besser meiden':'Schwangerschaft: bitte prüfen'}</b>${short?esc(w.map(x=>x.z).join(', ')):'<ul>'+w.map(x=>`<li>${esc(x.t)} <small>(${esc(x.z)}; ${esc(x.s.map(k=>N.SRC[k]).join(', '))})</small></li>`).join('')+'</ul>'}</div>`}
+function renderNut(){
+  const N=NUT(),box=$('nut');if(!N){box.hidden=true;return}box.hidden=false;
+  const D=[];for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];if(r)D.push({i,r,g:N.groups(r)})}
+  const used=new Set(D.map(d=>d.r.id)),cnt=k=>D.filter(d=>d.g[k]).length;
+  const sug=k=>{const c=act().filter(r=>!used.has(r.id)&&N.groups(r)[k]&&!(isPreg()&&N.bad(r)));
+    for(let j=c.length-1;j>0;j--){const x=Math.floor(Math.random()*(j+1));[c[j],c[x]]=[c[x],c[j]]}
+    return c.length?`<div class="nsug">${c.slice(0,3).map(r=>`<button type="button" data-nrec="${esc(r.id)}">${esc(r.n)}</button>`).join('')}</div>`:''};
+  const row=(ok,t,sub,extra)=>`<div class="nrow"><span aria-hidden="true">${ok===true?'✅':ok===false?'⚠️':'ℹ️'}</span><div>${t}<small>${sub}</small>${extra||''}</div></div>`;
+  if(!D.length){box.innerHTML='<h3>Ausgewogen essen</h3><p class="none" style="margin:0">Noch keine Abendessen geplant.</p>';return}
+  const n=D.length,veg=cnt('gemuese'),noVeg=D.filter(d=>!d.g.gemuese).map(d=>DN[d.i]);
+  const hf=cnt('huelsen'),fi=cnt('fisch'),ff=cnt('fischfett'),vk=cnt('vollkorn'),nu=cnt('nuss'),mi=cnt('milch');
+  const noFish=members.length&&members.every(m=>(m.prefs||[]).some(p=>/vegan|vegetar|fisch/.test(p)));
+  let mg=0,munk=false;for(const d of D){const x=N.meatG(d.r);if(x){mg+=x.g;munk=munk||x.unk}else if(d.g.fleisch)munk=true}
+  const rows=[
+    row(veg===n,`Gemüse an ${veg} von ${n} Abenden`,noVeg.length?'Ohne Gemüse: '+esc(noVeg.join(', '))+'. Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag.':'Die DGE empfiehlt 5 Portionen Obst und Gemüse am Tag.',veg<n?sug('gemuese'):''),
+    row(hf>=1,`Hülsenfrüchte: ${hf}×`,'DGE: mindestens 125 g pro Woche, z. B. Linsen, Bohnen, Kichererbsen.',hf<1?sug('huelsen'):''),
+    noFish?row(null,'Fisch: ernährt euch fischfrei','Gesund ins Leben empfiehlt Schwangeren ohne regelmäßigen fettreichen Meeresfisch ein DHA-Präparat. Bitte mit Ärztin, Arzt oder Hebamme klären.')
+      :row(fi>=1&&fi<=2,`Fisch: ${fi}×${fi?' (davon fettreich: '+ff+'×)':''}`,'Gesund ins Leben: 1 bis 2 Portionen Meeresfisch pro Woche, am besten fettreich wie Lachs, Hering, Makrele oder Sardine.',fi<1?sug('fischfett')||sug('fisch'):''),
+    row(null,`Vollkorn: ${vk}×`,'Die DGE empfiehlt, bei Getreideprodukten Vollkorn zu bevorzugen.'),
+    row(null,`Nüsse & Samen: ${nu}×`,'DGE: etwa 25 g Nüsse am Tag.'),
+    row(null,`Milchprodukte: ${mi}×`,'DGE: 2 Portionen am Tag. Milchprodukte liefern Jod, das in der Schwangerschaft besonders wichtig ist (Gesund ins Leben).')];
+  if(cnt('fleisch'))rows.push(row(mg<=300?(munk?null:true):false,`Fleisch & Wurst: ca. ${Math.round(mg)} g pro Person`,'DGE: höchstens 300 g pro Woche.'+(munk?' Ohne Mengen in Stück oder ohne Portionsangabe, daher eher mehr.':'')));
+  if(isPreg()){const w=D.filter(d=>N.warns(d.r).length);rows.push(row(!w.length,w.length?'Schwangerschaft: '+w.length+(w.length===1?' Gericht':' Gerichte')+' mit Hinweis':'Schwangerschaft: keine Hinweise',w.length?esc(w.map(d=>DN[d.i]+': '+d.r.n).join(' · '))+'. Details stehen am Tag und im Rezept.':'Keine kritischen Zutaten in den geplanten Gerichten erkannt.'))}
+  box.innerHTML=`<details${ls.get('nutOpen',true)?' open':''} id="nutD"><summary>Ausgewogen essen diese Woche</summary><p class="none" style="margin:0 0 4px">Bezieht sich nur auf die geplanten Abendessen. Gezählt wird, welche Lebensmittelgruppen in den Zutaten vorkommen, keine Nährwerte.</p>${rows.join('')}<p class="none" style="margin:8px 0 0;font-size:12px">${esc(N.SRCTXT)}</p></details>`;
+  $('nutD').addEventListener('toggle',e=>ls.set('nutOpen',e.target.open));
+}
+function renderWeek(){renderNut();
   $('days').innerHTML=days.map((d,i)=>{
     const f=info(i),r=byId[rid(i)],own=!!plan[iso(d)];
     const evs=f.ev.length?f.ev.map(e=>{const m=members.find(x=>x.id===e.p);return `<div class="ev"><i class="dot" style="background:${m?m.c:'var(--acc)'}"></i><div>${m?esc(m.name)+': ':''}${esc(e.t)} <em>${e.typ==='weg'?'(isst nicht mit)':e.typ==='spaet'?'(kommt spät)':e.typ==='gaeste'?'(+'+e.n+')':''}</em></div></div>`}).join(''):'<p class="none">Keine Termine am Abend</p>';
@@ -644,7 +687,7 @@ function renderWeek(){
       <div class="meal">${emp(i)?'':optsHtml(i,d)}${emp(i)?`<label for="m${i}">Abendessen (kein Gericht geplant)</label>
       <select id="m${i}" data-i="${i}"><option value="" selected>Gericht wählen …</option>${R.filter(x=>x.st!=='archiv').map(x=>`<option value="${x.id}">${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select></div></article>`:`<div class="mh"><label for="m${i}">${pend(i)?'Oder selbst wählen':'Abendessen'+(own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)')}</label><button class="lnk" type="button" data-clr="${i}">Gericht löschen</button></div>
       <select id="m${i}" data-i="${i}">${pend(i)?'<option value="" selected>Bitte einen Vorschlag wählen</option>':''}${R.filter(x=>x.st!=='archiv'||x.id===r.id).map(x=>`<option value="${x.id}"${x.id===r.id&&!pend(i)?' selected':''}>${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select>
-      ${pend(i)?'':`<div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>`}${rateHtml(i,d)}</div></article>`}`;
+      ${pend(i)?'':`<div class="why">${esc(own&&aiWhy[iso(d)]?aiWhy[iso(d)]:why(f,r))}</div>${warnHtml(r,true)}`}${rateHtml(i,d)}</div></article>`}`;
   }).join('');
 }
 
@@ -857,7 +900,7 @@ function renderRecs(){
   const F=$('recF').value;
   const list=R.filter(r=>(F==='alle'||(F==='aktiv'?r.st!=='archiv':F==='neu'?r.st==='neu':r.st==='archiv'))&&(!q||(r.n+' '+r.tags.join(' ')+' '+r.z.map(z=>z[0]).join(' ')).toLowerCase().includes(q)));
   $('recInfo').textContent=list.length+' von '+R.length+' Rezepten'+(R.some(r=>r.st==='neu')?' · '+R.filter(r=>r.st==='neu').length+' noch nie gekocht':'')+(R.some(r=>r.st==='archiv')?' · '+R.filter(r=>r.st==='archiv').length+' archiviert':'')+(R===SAMPLE_R?' (Beispielrezepte mit ausgedachten Mengen). Importiere deine Körbchen-Rezepte über den Button.':'');
-  $('recs').innerHTML=list.length?list.map(r=>`<button type="button" class="rrow" data-rec="${esc(r.id)}">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:'<span class="ph" aria-hidden="true">🍽</span>'}<span><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':r.st==='archiv'?' <span class="tag soft">Archiv</span>':''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</small></span></button>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
+  $('recs').innerHTML=list.length?list.map(r=>`<button type="button" class="rrow" data-rec="${esc(r.id)}">${r.img?`<img src="${esc(imgSrc(r.img))}" alt="" loading="lazy">`:'<span class="ph" aria-hidden="true">🍽</span>'}<span><b>${esc(r.n)}${r.st==='neu'?' <span class="tag">Neu</span>':r.st==='archiv'?' <span class="tag soft">Archiv</span>':''}${isPreg()&&NUT().warns(r).length?` <span class="tag warn" title="Hinweis für die Schwangerschaft">${NUT().bad(r)?'⚠ meiden':'⚠ prüfen'}</span>`:''}</b><small>${r.t?esc(r.t)+' Min.':'Zeit unbekannt'}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</small></span></button>`).join(''):'<p class="none">Kein Rezept gefunden.</p>';
   if(recOpen)fillRec();
 }
 let recOpen=null;
@@ -871,6 +914,7 @@ function fillRec(){
   const r=byId[recOpen];if(!r){$('recD').close();return}
   const im=$('rdImg');if(r.img){im.src=imgSrc(r.img);im.hidden=false}else{im.hidden=true;im.removeAttribute('src')}
   $('rdT').textContent=r.n;
+  {const N=NUT();if(N){const g=N.groups(r);$('rdNut').innerHTML=(Object.keys(g).length?`<div class="ngr">${Object.keys(g).filter(k=>k!=='fischfett'||!g.fisch).map(k=>`<span class="tag soft">${esc(N.G[k].n)}</span>`).join('')}</div>`:'')+warnHtml(r,false)}else $('rdNut').innerHTML=''}
   $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv===null?' · Portionszahl unbekannt, Mengen wie im Originalrezept':' · Mengen für '+BASE+' Portionen'+(r.serv?' (Originalrezept: '+r.serv+')':''))+(r.tags.length?' · '+r.tags.join(', '):'');
   $('rdSt').innerHTML=r.st==='neu'?`<div class="ai" style="margin:0 0 12px"><b>Noch nie gekocht.</b> Nach dem ersten Kochen kurz einschätzen:<div class="pick" style="margin:8px 0 0"><div class="f" style="margin:0"><label for="rdMin">Wie lange hat es gedauert? (Minuten)</label><input id="rdMin" type="number" min="1" step="5" inputmode="numeric" value="${r.t||''}"></div><button class="btn" type="button" data-rst="bekannt">Behalten</button><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button></div></div>`
     :r.st==='archiv'?`<div class="ai" style="margin:0 0 12px"><b>Archiviert.</b> Taucht nicht im Essensplan und in der Auswahl auf. <button class="btn ghost" type="button" data-rst="bekannt" style="margin-left:6px">Wieder aufnehmen</button></div>`
@@ -895,6 +939,7 @@ $('days').addEventListener('change',e=>{
   const w=e.target.closest('select[data-rwhy]');
   if(w){const k=w.dataset.rwhy;if(ratings[k]){ratings[k]={...ratings[k],why:w.value,ts:Date.now()};saveRating(k)}return}
   const s=e.target.closest('select[data-i]');if(!s||!s.value)return;const d=iso(days[+s.dataset.i]);plan[d]=s.value;delete aiWhy[d];delete aiBy[d];all();save('plan/'+d,aiOpts[d]?{date:d,r:s.value,opts:aiOpts[d]}:{date:d,r:s.value})});
+$('nut').addEventListener('click',e=>{const b=e.target.closest('[data-nrec]');if(b)openRec(b.dataset.nrec)});
 $('days').addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if(c){clearDay(iso(days[+c.dataset.clr]));all();return}
   const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
   const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
@@ -911,7 +956,7 @@ function autoOpts(){
   const used=new Set(),out=[];
   for(let i=0;i<7;i++){
     const f=info(i);if(!f.persons||iso(days[i])<todayIso){out.push([]);continue}
-    const A=act();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
+    const A=actP();let c=A.filter(r=>!used.has(r.id)&&(f.quick?(r.t!=null&&r.t<=30):true));
     const okp=c.filter(r=>f.home.every(m=>fits(r,m)));if(okp.length>=3)c=okp;else c=[...okp,...c.filter(r=>!okp.includes(r))];
     if(!f.quick&&!f.weekend)c.sort((a,b)=>(a.t??999)-(b.t??999));
     if(f.weekend)c.sort((a,b)=>(b.t??0)-(a.t??0));
@@ -937,7 +982,7 @@ async function aiPlan(){
   let start=days.findIndex(d=>iso(d)>=todayIso);if(start<0)start=7;
   const tage=[];for(let i=start;i<7;i++){const f=info(i);tage.push({tag:i,wochentag:DN[i],personen:f.persons,gaeste:f.guests,wenig_zeit:f.quick,wochenende:f.weekend,termine:f.ev.filter(e=>e.typ!=='info').map(e=>e.t),vorlieben:f.home.filter(m=>m.prefs.length||m.dislike).map(m=>({name:m.name,vorlieben:m.prefs.map(p=>PL[p]),mag_nicht:m.dislike}))})}
   if(!tage.length){msg.textContent='Diese Woche ist schon vorbei.';btn.disabled=false;btn.textContent='Plan mit Claude erstellen';return}
-  const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.filter(z=>z[5]!=='h').map(z=>z[0]),...(r.st==='neu'?{neu:true}:{})}));
+  const rez=act().map(r=>({id:r.id,name:r.n,minuten:r.t,tags:r.tags,zutaten:r.z.filter(z=>z[5]!=='h').map(z=>z[0]),...(r.st==='neu'?{neu:true}:{}),...(window.hhNut?{gruppen:Object.keys(window.hhNut.groups(r)).map(k=>window.hhNut.G[k].n)}:{}),...(isPreg()&&window.hhNut.warns(r).length?{schwangerschaft:window.hhNut.warns(r).map(w=>w.lv+': '+w.z)}:{})}));
   const bew=Object.values(ratings).filter(x=>x&&x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(x=>({datum:x.date,gericht:byId[x.r]?byId[x.r].n:x.r,bewertung:RV[String(x.v)]||'',grund:x.why||''}));
   const prompt=`Du planst die Abendessen für einen Haushalt für die unten genannten Tage. Antworte nur mit JSON, ohne weiteren Text.
 
@@ -951,6 +996,7 @@ Regeln:
 - Nutze die Bewertungen: "Nicht nochmal" möglichst vermeiden, "Gut" öfter einplanen, Gründe wie "zu aufwendig" beachten.
 - Beachte die Vorlieben der Personen, die an dem Tag mitessen (Feld vorlieben), z. B. vegetarisch, und was sie nicht mögen. Passt kein Rezept, nimm das am besten passende und sag das im grund.
 - Rezepte mit neu = true wurden noch nie gekocht. Schlage höchstens ein solches pro Tag vor, am besten an einem Tag mit Zeit, und sag das im grund.
+- Achte auf eine ausgewogene Woche (Feld gruppen): möglichst jeden Abend Gemüse, mindestens einmal Hülsenfrüchte, 1 bis 2 Mal Fisch (am besten fettreicher Meeresfisch), sofern die Vorlieben das zulassen, Vollkorn bevorzugen, nicht zu viel Fleisch.${isPreg()?'\n- Im Haushalt gibt es eine Schwangerschaft. Rezepte mit "meiden" im Feld schwangerschaft nicht vorschlagen. Bei "prüfen" darfst du sie vorschlagen, nenn den Hinweis dann im grund.':''}
 - Behaupte nichts, was nicht aus den Daten hervorgeht.
 
 Bisheriges Geschmacksprofil: ${profile||'noch keins'}
