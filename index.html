@@ -998,16 +998,23 @@ function zScaled(z,r,n){if(r.serv===null)return z[4]||(amt(z[1],z[2])+' '+z[0]);
   const re=/^\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?(?:\s*\/\s*\d+)?|[½¼¾⅓⅔])/;
   if(raw&&re.test(raw))return raw.replace(re,numDe(v));return amt(v,z[2]).trim()+' '+z[0]+(raw&&raw!==z[0]?' ('+raw+')':'')}
 const zText=z=>z[4]||(amt(z[1]*BASE,z[2])+' '+z[0]);
+/* Rezepte mit Stückzahl (Feld pcs {u, w = Teig pro Stück in g, dough = Teig des Originals in g}): Mengen nach gewählter Stückzahl */
+let pcsSel={};
+const pcsF=r=>r.pcs&&r.pcs.w&&r.pcs.dough?(pcsSel[r.id]||Math.round(r.pcs.dough/r.pcs.w))*r.pcs.w/r.pcs.dough:1;
+const pcsNum=v=>numDe(v>=10?Math.round(v):Math.round(v*10)/10);
+function zPcs(z,f){const raw=z[4]||(amt(z[1],z[2])+' '+z[0]);
+  return raw.replace(/^(\s*(?:ca\.\s*)?)(\d+(?:[.,]\d+)?)(?:(\s*[-–]\s*)(\d+(?:[.,]\d+)?))?/,(m,a,x,d,y)=>a+pcsNum(+x.replace(',','.')*f)+(y?d+pcsNum(+y.replace(',','.')*f):''))}
 function fillRec(){
   const r=byId[recOpen];if(!r){$('recD').close();return}
   const im=$('rdImg');if(r.img){im.src=imgSrc(r.img);im.hidden=false}else{im.hidden=true;im.removeAttribute('src')}
   $('rdT').textContent=r.n;
   {const N=NUT();if(N){const g=N.groups(r);$('rdNut').innerHTML=(Object.keys(g).length?`<div class="ngr">${Object.keys(g).filter(k=>k!=='fischfett'||!g.fisch).map(k=>`<span class="tag soft">${esc(N.G[k].n)}</span>`).join('')}</div>`:'')+warnHtml(r,false)}else $('rdNut').innerHTML=''}
-  $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.serv===null?' · Portionszahl unbekannt, Mengen wie im Originalrezept':' · Mengen für '+BASE+' Portionen'+(r.serv?' (Originalrezept: '+r.serv+')':''))+(r.tags.length?' · '+r.tags.join(', '):'');
+  $('rdMeta').textContent=(r.t?r.t+' Min.':'Zeit unbekannt')+(r.pcs?' · '+r.pcs.w+' g Teig pro Stück':r.serv===null?' · Portionszahl unbekannt, Mengen wie im Originalrezept':' · Mengen für '+BASE+' Portionen'+(r.serv?' (Originalrezept: '+r.serv+')':''))+(r.tags.length?' · '+r.tags.join(', '):'');
   $('rdSt').innerHTML=r.st==='neu'?`<div class="ai" style="margin:0 0 12px"><b>Noch nie gekocht.</b> Nach dem ersten Kochen kurz einschätzen:<div class="pick" style="margin:8px 0 0"><div class="f" style="margin:0"><label for="rdMin">Wie lange hat es gedauert? (Minuten)</label><input id="rdMin" type="number" min="1" step="5" inputmode="numeric" value="${esc(r.t||'')}"></div><button class="btn" type="button" data-rst="bekannt">Behalten</button><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button></div></div>`
     :r.st==='archiv'?`<div class="ai" style="margin:0 0 12px"><b>Archiviert.</b> Taucht nicht im Essensplan und in der Auswahl auf. <button class="btn ghost" type="button" data-rst="bekannt" style="margin-left:6px">Wieder aufnehmen</button></div>`
     :`<p style="margin:0 0 12px"><button class="btn ghost" type="button" data-rst="archiv">Archivieren</button> <button class="btn ghost" type="button" data-rst="neu">Als „noch nie gekocht“ markieren</button></p>`;
-  $('rdBody').innerHTML=`<h3>Zutaten</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(zScaled(z,r,BASE))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
+  const pc=r.pcs?(pcsSel[r.id]||Math.round(r.pcs.dough/r.pcs.w)):0,pf=pcsF(r);
+  $('rdBody').innerHTML=`${r.pcs?`<div class="f" style="margin:0 0 12px;max-width:220px"><label for="rdPcs">Wie viele ${esc(r.pcs.u||'Stück')}?</label><input id="rdPcs" type="number" min="1" max="40" step="1" inputmode="numeric" value="${pc}"></div>`:''}<h3>Zutaten${r.pcs?' für '+pc+' '+esc(r.pcs.u||'Stück'):''}</h3><ul>${r.z.map(z=>z[5]==='h'?`<li class="zh">${esc(z[0])}</li>`:`<li>${esc(r.pcs?zPcs(z,pf):zScaled(z,r,BASE))}</li>`).join('')}</ul>${r.steps&&r.steps.length?`<h3>Zubereitung</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${r.src?`<p><a href="${esc(r.src)}" target="_blank" rel="noopener">Originalrezept</a></p>`:''}`;
 }
 function openRec(id){recOpen=id;rdArm=false;$('rdDel').textContent='Rezept löschen';$('rdMsg').textContent='';$('rdPick').hidden=true;$('rdPlan').setAttribute('aria-expanded','false');$('rdDate').value=todayIso;fillRec();const d=$('recD');if(!d.open)d.showModal();d.scrollTop=0;wlGet()}
 function all(){renderWeek();renderShop();}
@@ -1514,8 +1521,9 @@ $('rdSt').addEventListener('click',async e=>{const b=e.target.closest('[data-rst
   setRecipes(Object.values(RD).sort((a,c)=>a.n.localeCompare(c.n,'de')));
   $('rdMsg').textContent=st==='archiv'?'Archiviert.':st==='neu'?'Als „noch nie gekocht“ markiert.':was==='neu'?'Gespeichert, das Rezept bleibt in der Auswahl.':'Wieder in der Auswahl.'});
 $('rdShop').addEventListener('click',()=>{const r=byId[recOpen];if(!r)return;let n=0;
-  for(const z of r.z){if(z[5]==='h')continue;const id=uid(),o={id,t:zText(z),n:z[0],a:z[1]*(r.serv===null?1:portions(members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
+  for(const z of r.z){if(z[5]==='h')continue;const id=uid(),o={id,t:r.pcs?zPcs(z,pcsF(r)):zText(z),n:z[0],a:z[1]*(r.pcs?pcsF(r):r.serv===null?1:portions(members.length)),u:z[2]||'',c:z[3]||'Sonstiges',from:r.n,ts:Date.now()+n};items.push(o);save('items/'+id,o);n++}
   renderShop();$('rdMsg').textContent=n+(n===1?' Zutat':' Zutaten')+' auf der Einkaufsliste.'});
+$('rdBody').addEventListener('input',e=>{if(e.target.id!=='rdPcs')return;const v=Math.round(+e.target.value);if(!(v>=1&&v<=40))return;pcsSel[recOpen]=v;fillRec();const i=$('rdPcs');if(i)i.focus()});
 $('rdPlan').addEventListener('click',()=>{const p=$('rdPick'),o=p.hidden;p.hidden=!o;$('rdPlan').setAttribute('aria-expanded',String(o));if(o)$('rdDate').focus()});
 $('rdPlanOk').addEventListener('click',()=>{const r=byId[recOpen],d=$('rdDate').value;if(!r)return;if(!d){$('rdMsg').textContent='Bitte ein Datum wählen.';return}
   const old=plan[d]&&byId[plan[d]]&&plan[d]!==r.id?byId[plan[d]].n:'';
