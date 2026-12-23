@@ -619,7 +619,8 @@ let R=[
  {id:'r8',n:'Pfannkuchen',t:25,tags:['vegetarisch','schnell'],z:[['Mehl',60,'g','Vorrat'],['Eier',1,'Stk','Kühlregal'],['Milch',120,'ml','Kühlregal'],['Apfelmus',80,'g','Vorrat']]}
 ];
 let byId=Object.fromEntries(R.map(r=>[r.id,r]));const SAMPLE_R=R;
-const act=()=>{const a=R.filter(r=>r.st!=='archiv');return a.length?a:R};
+const noMeal=r=>(r.tags||[]).some(t=>/^(brot|backen)$/i.test(t));
+const act=()=>{const a=R.filter(r=>r.st!=='archiv'&&!noMeal(r));return a.length?a:R};
 /* in der Schwangerschaft Rezepte mit „meiden“-Hinweis nur nehmen, wenn sonst nichts passt */
 const actP=()=>{const a=act();if(!window.hhNut||!window.hhNut.preg())return a;const b=a.filter(r=>!window.hhNut.bad(r));return b.length>=3?b:a};
 let EV={0:[{p:'b',t:'Training bis 19:30',typ:'spaet'}],1:[{p:'a',t:'Geschäftsessen',typ:'weg'}],3:[{p:'c',t:'Chorprobe 18–20 Uhr',typ:'weg'},{p:'a',t:'Termin bis 18:45',typ:'spaet'}],4:[{p:'b',t:'Kino mit Freunden',typ:'weg'}],5:[{p:null,t:'Besuch zum Abendessen',typ:'gaeste',n:2}]};
