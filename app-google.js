@@ -105,7 +105,15 @@
       ev.summary=i.summary||'';
       if(i.allDay){ev.start={date:day(i.startTime)};ev.end={date:day(i.endTime)}}
       else{ev.start={dateTime:i.startTime,timeZone:TZ};ev.end={dateTime:i.endTime,timeZone:TZ}}
-      return await api('/calendars/'+cal+'/events/'+id,{method:'PUT',body:JSON.stringify(ev)});
+      let res=await api('/calendars/'+cal+'/events/'+id,{method:'PUT',body:JSON.stringify(ev)});
+      // Kalender wechseln: Termin nach dem Speichern in den Zielkalender verschieben
+      if(i.toCalendarId&&i.toCalendarId!==(i.calendarId||'primary'))res=await api('/calendars/'+cal+'/events/'+id+'/move?destination='+encodeURIComponent(i.toCalendarId),{method:'POST'});
+      return res;
+    },
+    async get_calendar(i){
+      if(!i.calendarId)throw err('tool_error','Kalender-ID fehlt');
+      const c=await api('/calendars/'+encodeURIComponent(i.calendarId));
+      return {id:c.id,summary:c.summary||c.id};
     },
     async delete_event(i){
       const cal=encodeURIComponent(i.calendarId||'primary'),id=encodeURIComponent(i.eventId||'');
