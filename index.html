@@ -250,6 +250,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .cat h3{font-size:16px;margin-bottom:6px;color:var(--hd)}
 .it{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);cursor:pointer}
 .cat h3+.it{border-top:0}
+#cats .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#cats .sedit{flex-wrap:wrap;gap:8px;padding:8px 0;cursor:default}#cats .sedit input{flex:1 1 120px;min-width:0;-webkit-user-select:text;user-select:text}#cats .sedit #seA{flex:0 1 110px}
 .it input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .it span{flex:1}
 .it b{font-weight:600;color:var(--mut);font-size:14px;white-space:nowrap}
@@ -645,7 +646,7 @@ $('weekLabel').textContent='KW '+kw(days[0])+': Woche vom '+fmt(days[0])+' bis '
 function renderWho(){$('who').innerHTML=members.map(m=>`<span><i class="dot" style="background:${m.c}"></i>${esc(m.name)}</span>`).join('')}
 renderWho();
 
-let plan={},off={},checks={},items=[],todos=[],contracts=[],db=null;
+let plan={},off={},checks={},shopEdit={},editK=null,editDraft=null,items=[],todos=[],contracts=[],db=null;
 let aiWhy={},aiBy={},aiOpts={},ratings=ls.get('ratings',{}),profile=ls.get('profile',''),sample=null;
 const RV={'1':'Gut','0':'Geht so','-1':'Nicht nochmal'};
 const WHY=['lecker','gern öfter','zu aufwendig','zu wenig','zu viel','nicht satt geworden','schmeckte nicht'];
@@ -800,7 +801,7 @@ function shopList(){
     const o=m.get(k)||{k,n:cleanName(n),c:c||'',amts:{},man:[],a:0};
     const cn=cleanName(n);if(cn.length<o.n.length)o.n=cn;if(!o.c&&c)o.c=c;
     if(a){o.amts[nu]=(o.amts[nu]||0)+a*f;o.a=1}
-    if(man)o.man.push(man);m.set(k,o)};
+    if(man)o.man.push(man);else o.plan=true;m.set(k,o)};
   const week=()=>{for(let i=0;i<7;i++){const f=info(i);if(!f.persons||skip(i))continue;const r=byId[rid(i)];if(!r)continue;
     for(const [n,a,u,c,,h] of r.z)if(h!=='h')add(n,a*(r.serv===null?1:portions(f.persons)),u,c)}};
   if(shopView==='week')week();
@@ -808,7 +809,7 @@ function shopList(){
     try{for(let w=0;w<4;w++){mon=new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+7*w);days=[...Array(7)].map((_,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));autoPlan=auto();week()}}
     finally{[days,mon,autoPlan]=sv}}
   for(const x of items){if((x.list||null)!==cl)continue;if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
-  for(const o of m.values())o.c=o.c||'Sonstiges';
+  for(const o of m.values()){o.c=o.c||'Sonstiges';const ed=shopEdit[o.k];if(ed&&o.plan){o.ed=ed;o.n=ed.n||o.n}}
   return [...m.values()];
 }
 const amt=(a,u)=>{const v=Math.round(a*10)/10;return (Number.isInteger(v)?v:v.toLocaleString('de-DE'))+' '+u};
@@ -819,10 +820,21 @@ function renderShopTabs(){
   if(curList()&&!shopLists.some(l=>l.id===shopView))shopView='week';
   $('shopTabs').innerHTML=[['week','Woche'],['ges','Gesamt'],...shopLists.map(l=>[l.id,l.n])].map(([id,n])=>`<button type="button" data-sv="${esc(id)}" aria-pressed="${id===shopView}">${esc(n)}</button>`).join('')+`<button type="button" id="slNew" aria-expanded="${!$('slForm').hidden}">+ Neue Liste</button>`;
   const c=curList();$('slDel').hidden=!c;$('shopNote').hidden=!!c;
-  $('shopNote').textContent=shopView==='ges'?'Gesamt zeigt die Zutaten aller Essenspläne der vier Wochen zusammen, dazu die freien Einträge. Abhaken gilt nur für diese Ansicht.':'Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.';
+  $('shopNote').textContent=(shopView==='ges'?'Gesamt zeigt die Zutaten aller Essenspläne der vier Wochen zusammen, dazu die freien Einträge. Abhaken gilt nur für diese Ansicht.':'Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.')+' Lange auf eine Zutat drücken, um sie zu bearbeiten.';
   $('addText').placeholder=c?'Etwas zu „'+(shopLists.find(l=>l.id===c)||{}).n+'“ hinzufügen':'Etwas hinzufügen, z. B. Spülmittel';
   if(curTab()==='einkauf')$('weeks').hidden=$('weekLabel').hidden=shopView!=='week';
 }
+/* Langes Drücken auf eine Zutat: bearbeiten. Freie Einträge werden ersetzt, Zutaten aus dem Essensplan bekommen eine Anpassung (shopedit/<k>, gilt für diese Liste/Woche). */
+function shopEditRow(x){const d=editDraft||{n:x.n,amt:x.ed?x.ed.amt||'':x.a?amtList(x):''};editDraft=d;
+  return `<div class="it sedit" data-ek="${esc(x.k)}"><input id="seN" aria-label="Zutat" value="${esc(d.n)}"><input id="seA" aria-label="Menge" placeholder="Menge" value="${esc(d.amt)}"><button class="btn" type="button" data-se="ok">OK</button><button class="btn ghost" type="button" data-se="no">Abbrechen</button>${x.ed?'<button class="lnk" type="button" data-se="reset">Original</button>':''}</div>`}
+function shopEditSave(act){const k=editK,x=shopList().find(o=>o.k===k);const d=editDraft||{};editK=null;editDraft=null;
+  if(!x||act==='no'){renderShop();return}
+  if(act==='reset'){delete shopEdit[k];del('shopedit/'+k.replace(/[^A-Za-z0-9äöüÄÖÜß_-]/g,'_'));renderShop();return}
+  const n=String(d.n||'').trim(),a=String(d.amt||'').trim();if(!n){renderShop();return}
+  if(x.plan){const v={k,n,amt:a};shopEdit[k]=v;save('shopedit/'+k.replace(/[^A-Za-z0-9äöüÄÖÜß_-]/g,'_'),v)}
+  else{const old=items.filter(i=>x.man.includes(i.id)),f=old[0]||{};const id=uid(),o={id,t:(a?a+' ':'')+n,ts:f.ts||Date.now()};if(f.c)o.c=f.c;if(f.list)o.list=f.list;if(f.from)o.from=f.from;
+    items=items.filter(i=>!x.man.includes(i.id));items.push(o);x.man.forEach(i=>del('items/'+i));save('items/'+id,o)}
+  renderShop()}
 function renderShop(){
   renderShopTabs();
   const list=shopList();
@@ -830,7 +842,7 @@ function renderShop(){
   $('shopInfo').textContent=list.filter(x=>!checks[x.k]).length+' von '+list.length+' offen';
   /* offene Zutaten oben, abgehakte nach unten; Bereiche mit offenen Zutaten zuerst */
   const c0=[...new Set(shown.map(x=>x.c))],cats=[...c0.filter(c=>shown.some(x=>x.c===c&&!checks[x.k])),...c0.filter(c=>!shown.some(x=>x.c===c&&!checks[x.k]))];
-  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).sort((p,q)=>(checks[p.k]?1:0)-(checks[q.k]?1:0)).map(x=>`<label class="it${checks[x.k]?' done':''}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.a?`<b>${esc(amtList(x))}</b>`:''}${x.man.length?`<button class="x" type="button" data-del="${esc(x.man.join(','))}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
+  $('cats').innerHTML=cats.length?cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${shown.filter(x=>x.c===c).sort((p,q)=>(checks[p.k]?1:0)-(checks[q.k]?1:0)).map(x=>x.k===editK?shopEditRow(x):`<label class="it${checks[x.k]?' done':''}" data-lp="${esc(x.k)}"><input type="checkbox" data-k="${esc(x.k)}"${checks[x.k]?' checked':''}><span>${esc(x.n)}</span>${x.ed?(x.ed.amt?`<b>${esc(x.ed.amt)}</b>`:''):x.a?`<b>${esc(amtList(x))}</b>`:''}${x.man.length?`<button class="x" type="button" data-del="${esc(x.man.join(','))}" aria-label="${esc(x.n)} löschen">×</button>`:''}</label>`).join('')}</div>`).join(''):'<p class="none">Alles erledigt.</p>';
   $('clearDone').textContent=hideDone?'Abgehakte zeigen':'Abgehakte ausblenden';
 }
 
@@ -1139,6 +1151,16 @@ Antwortformat:
   btn.disabled=false;btn.textContent='Plan mit Claude erstellen';
 }
 $('aiPlan').addEventListener('click',aiPlan);
+{let lpT=null,lpXY=null,lpFired=false;const stop=()=>{clearTimeout(lpT);lpT=null};
+  $('cats').addEventListener('pointerdown',e=>{const l=e.target.closest('[data-lp]');if(!l||e.target.closest('[data-del]'))return;lpFired=false;lpXY=[e.clientX,e.clientY];stop();
+    lpT=setTimeout(()=>{lpT=null;lpFired=true;editK=l.dataset.lp;editDraft=null;renderShop();const i=$('seN');if(i)i.focus();if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}},550)});
+  $('cats').addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>$('cats').addEventListener(t,stop));
+  $('cats').addEventListener('click',e=>{if(lpFired&&e.target.closest('[data-lp],.sedit')&&!e.target.closest('[data-se]')){e.preventDefault();e.stopImmediatePropagation();lpFired=false}},true);
+  $('cats').addEventListener('contextmenu',e=>{if(e.target.closest('[data-lp]'))e.preventDefault()});}
+$('cats').addEventListener('input',e=>{if(!editDraft)return;if(e.target.id==='seN')editDraft.n=e.target.value;if(e.target.id==='seA')editDraft.amt=e.target.value});
+$('cats').addEventListener('keydown',e=>{if(editK&&(e.target.id==='seN'||e.target.id==='seA')){if(e.key==='Enter'){e.preventDefault();shopEditSave('ok')}if(e.key==='Escape')shopEditSave('no')}});
+$('cats').addEventListener('click',e=>{const s=e.target.closest('[data-se]');if(s){e.preventDefault();shopEditSave(s.dataset.se)}});
 $('cats').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();const ids=b.dataset.del.split(',');items=items.filter(x=>!ids.includes(x.id));renderShop();ids.forEach(id=>del('items/'+id))});
 $('cats').addEventListener('change',e=>{const c=e.target.closest('input[data-k]');if(!c)return;checks[c.dataset.k]=c.checked;renderShop();save('checks/'+c.dataset.k,{k:c.dataset.k,done:c.checked})});
 $('clearDone').addEventListener('click',()=>{hideDone=!hideDone;renderShop()});
@@ -1654,6 +1676,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
     if(!s.metadata?.fromCache)for(const k in loc)if(!ratings[k]){ratings[k]=loc[k];save('ratings/'+k,loc[k])}
     renderWeek()},()=>{});
   db.doc('profile/main').onSnapshot(s=>{if(s.exists){const v=s.data();if(v&&typeof v.text==='string'){profile=v.text;renderProfile()}}},()=>{});
+  db.collection('shopedit').onSnapshot(s=>{shopEdit={};s.docs.forEach(d=>{const v=d.data();if(v&&v.k)shopEdit[v.k]=v});renderShop()},()=>{});
   db.collection('checks').onSnapshot(s=>{checks={};s.docs.forEach(d=>{const v=d.data();if(v)checks[v.k]=!!v.done});renderShop()},()=>{});
   db.collection('shoplists').onSnapshot(s=>{shopLists=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
