@@ -271,7 +271,7 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
     <input id="addText" placeholder="Etwas hinzufügen, z. B. Spülmittel" aria-label="Eintrag hinzufügen" autocomplete="off">
     <button class="btn" type="submit">Hinzufügen</button>
   </form>
-  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button><button class="btn ghost" id="clearAll" type="button">Alle löschen</button><button class="btn ghost" id="slDel" type="button" hidden>Liste löschen</button></div>
+  <div class="bar"><span id="shopInfo"></span><button class="btn ghost" id="clearDone">Abgehakte ausblenden</button><button class="btn ghost" id="clearChecked" type="button">Abgehakte löschen</button><button class="btn ghost" id="clearAll" type="button">Alle löschen</button><button class="btn ghost" id="slDel" type="button" hidden>Liste löschen</button></div>
   <div class="cats" id="cats"></div>
   <p class="note" id="shopNote">Mengen werden aus dem Essensplan berechnet und auf die Zahl der anwesenden Personen hochgerechnet.</p>
 </section>
@@ -646,7 +646,7 @@ $('weekLabel').textContent='KW '+kw(days[0])+': Woche vom '+fmt(days[0])+' bis '
 function renderWho(){$('who').innerHTML=members.map(m=>`<span><i class="dot" style="background:${m.c}"></i>${esc(m.name)}</span>`).join('')}
 renderWho();
 
-let plan={},off={},checks={},shopEdit={},editK=null,editDraft=null,items=[],todos=[],contracts=[],db=null;
+let plan={},off={},checks={},rmd={},shopEdit={},editK=null,editDraft=null,items=[],todos=[],contracts=[],db=null;
 let aiWhy={},aiBy={},aiOpts={},ratings=ls.get('ratings',{}),profile=ls.get('profile',''),sample=null;
 const RV={'1':'Gut','0':'Geht so','-1':'Nicht nochmal'};
 const WHY=['lecker','gern öfter','zu aufwendig','zu wenig','zu viel','nicht satt geworden','schmeckte nicht'];
@@ -793,7 +793,7 @@ function parseItem(t){const m=String(t||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(
 let shopView=ls.get('shopview','week'),shopLists=db?[]:ls.get('shoplists',[]);
 const curList=()=>shopView!=='week'&&shopView!=='ges'?shopView:null;
 const curTab=()=>{const t=document.querySelector('[role=tab][aria-selected=true]');return t?t.id.slice(2):''};
-function shopList(){
+function shopList(all){
   const cl=curList(),m=new Map(),pre=cl?'L'+cl.replace(/[^A-Za-z0-9]/g,'')+'_':shopView==='ges'?'ges_'+iso(mon0)+'_':iso(days[0])+'_'; /* Häkchen gelten pro Woche, Gesamt pro aktueller Woche, eigene Listen dauerhaft */
   const add=(n,a,u,c,man)=>{let [nu,f]=normU(u);let b=baseKey(n);
     if(/zehe$/.test(b)&&nu===''){b='knoblauch';nu='Zehe'}
@@ -810,7 +810,7 @@ function shopList(){
     finally{[days,mon,autoPlan]=sv}}
   for(const x of items){if((x.list||null)!==cl)continue;if(x.n!==undefined)add(x.n,x.a||0,x.u||'',x.c,x.id);else{const p=parseItem(x.t);add(p.n,p.a,p.u,x.c,x.id)}}
   for(const o of m.values()){o.c=o.c||'Sonstiges';const ed=shopEdit[o.k];if(ed&&o.plan){o.ed=ed;o.n=ed.n||o.n}}
-  return [...m.values()];
+  return [...m.values()].filter(o=>all||!(rmd[o.k]&&checks[o.k]));
 }
 const amt=(a,u)=>{const v=Math.round(a*10)/10;return (Number.isInteger(v)?v:v.toLocaleString('de-DE'))+' '+u};
 const U_PL={Zehe:'Zehen',Stiel:'Stiele',Prise:'Prisen',Scheibe:'Scheiben',Zweig:'Zweige',Dose:'Dosen',Glas:'Gläser',Packung:'Packungen',Tasse:'Tassen'};
@@ -1164,7 +1164,15 @@ $('cats').addEventListener('click',e=>{const s=e.target.closest('[data-se]');if(
 $('cats').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();const ids=b.dataset.del.split(',');items=items.filter(x=>!ids.includes(x.id));renderShop();ids.forEach(id=>del('items/'+id))});
 $('cats').addEventListener('change',e=>{const c=e.target.closest('input[data-k]');if(!c)return;checks[c.dataset.k]=c.checked;renderShop();save('checks/'+c.dataset.k,{k:c.dataset.k,done:c.checked})});
 $('clearDone').addEventListener('click',()=>{hideDone=!hideDone;renderShop()});
-let clrArm=false;
+let clrArm=false,ccArm=false;
+/* Abgehakte löschen: freie Einträge werden gelöscht, Zutaten aus dem Essensplan für diese Ansicht ausgeblendet (checks rm:true) */
+$('clearChecked').addEventListener('click',()=>{const b=$('clearChecked');const done=shopList().filter(x=>checks[x.k]);
+  if(!done.length){b.textContent='Nichts abgehakt';setTimeout(()=>{b.textContent='Abgehakte löschen'},2000);return}
+  if(!ccArm){ccArm=true;b.textContent=done.length+' abgehakte löschen?';setTimeout(()=>{if(ccArm){ccArm=false;b.textContent='Abgehakte löschen'}},4000);return}
+  ccArm=false;b.textContent='Abgehakte löschen';
+  const ids=done.flatMap(x=>x.man);items=items.filter(x=>!ids.includes(x.id));ids.forEach(id=>del('items/'+id));
+  for(const x of done)if(x.plan){rmd[x.k]=true;save('checks/'+x.k,{k:x.k,done:true,rm:true})}
+  renderShop()});
 $('clearAll').addEventListener('click',()=>{const b=$('clearAll');
   if(!clrArm){clrArm=true;b.textContent='Wirklich alle löschen?';setTimeout(()=>{if(clrArm){clrArm=false;b.textContent='Alle löschen'}},4000);return}
   clrArm=false;b.textContent='Alle löschen';
@@ -1173,7 +1181,7 @@ $('clearAll').addEventListener('click',()=>{const b=$('clearAll');
   hideDone=true;renderShop()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};if(curList())o.list=curList();items.push(o);$('addText').value='';
   /* Ist die Zutat schon abgehakt (z. B. aus dem Essensplan), wird sie durch den neuen Eintrag wieder offen */
-  const hit=shopList().find(x=>x.man.includes(id));if(hit&&checks[hit.k]){checks[hit.k]=false;save('checks/'+hit.k,{k:hit.k,done:false})}
+  const hit=shopList(true).find(x=>x.man.includes(id));if(hit&&checks[hit.k]){checks[hit.k]=false;delete rmd[hit.k];save('checks/'+hit.k,{k:hit.k,done:false})}
   renderShop();save('items/'+id,o)});
 $('shopTabs').addEventListener('click',e=>{if(e.target.closest('#slNew')){const f=$('slForm');f.hidden=!f.hidden;renderShopTabs();if(!f.hidden)$('slName').focus();return}
   const b=e.target.closest('[data-sv]');if(!b)return;shopView=b.dataset.sv;ls.set('shopview',shopView);hideDone=false;renderShop()});
@@ -1677,7 +1685,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
     renderWeek()},()=>{});
   db.doc('profile/main').onSnapshot(s=>{if(s.exists){const v=s.data();if(v&&typeof v.text==='string'){profile=v.text;renderProfile()}}},()=>{});
   db.collection('shopedit').onSnapshot(s=>{shopEdit={};s.docs.forEach(d=>{const v=d.data();if(v&&v.k)shopEdit[v.k]=v});renderShop()},()=>{});
-  db.collection('checks').onSnapshot(s=>{checks={};s.docs.forEach(d=>{const v=d.data();if(v)checks[v.k]=!!v.done});renderShop()},()=>{});
+  db.collection('checks').onSnapshot(s=>{checks={};rmd={};s.docs.forEach(d=>{const v=d.data();if(v){checks[v.k]=!!v.done;if(v.rm&&v.done)rmd[v.k]=true}});renderShop()},()=>{});
   db.collection('shoplists').onSnapshot(s=>{shopLists=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('nutx').onSnapshot(s=>{nutx=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.d&&v.g);renderNut()},()=>{});
