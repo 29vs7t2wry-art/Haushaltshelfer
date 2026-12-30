@@ -1149,7 +1149,10 @@ $('clearAll').addEventListener('click',()=>{const b=$('clearAll');
   const keys=shopList().map(x=>x.k),cl=curList();const man=items.filter(x=>(x.list||null)===cl);items=items.filter(x=>(x.list||null)!==cl);man.forEach(x=>del('items/'+x.id));
   for(const x of keys.map(k=>({k}))){if(!checks[x.k]){checks[x.k]=true;save('checks/'+x.k,{k:x.k,done:true})}}
   hideDone=true;renderShop()});
-$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};if(curList())o.list=curList();items.push(o);$('addText').value='';renderShop();save('items/'+id,o)});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addText').value.trim();if(!t)return;const id=uid(),o={id,t,ts:Date.now()};if(curList())o.list=curList();items.push(o);$('addText').value='';
+  /* Ist die Zutat schon abgehakt (z. B. aus dem Essensplan), wird sie durch den neuen Eintrag wieder offen */
+  const hit=shopList().find(x=>x.man.includes(id));if(hit&&checks[hit.k]){checks[hit.k]=false;save('checks/'+hit.k,{k:hit.k,done:false})}
+  renderShop();save('items/'+id,o)});
 $('shopTabs').addEventListener('click',e=>{if(e.target.closest('#slNew')){const f=$('slForm');f.hidden=!f.hidden;renderShopTabs();if(!f.hidden)$('slName').focus();return}
   const b=e.target.closest('[data-sv]');if(!b)return;shopView=b.dataset.sv;ls.set('shopview',shopView);hideDone=false;renderShop()});
 $('slForm').addEventListener('submit',e=>{e.preventDefault();const n=$('slName').value.trim();if(!n)return;const o={id:uid(),n,ts:Date.now()};shopLists.push(o);$('slName').value='';$('slForm').hidden=true;shopView=o.id;ls.set('shopview',shopView);if(!db)ls.set('shoplists',shopLists);renderShop();save('shoplists/'+o.id,o)});
