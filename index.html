@@ -284,6 +284,7 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
     <input id="todoDue" type="date" aria-label="Fällig am">
     <button class="btn" type="submit">Hinzufügen</button>
   </form>
+  <form class="add" id="tcForm" hidden><input id="tcName" placeholder="Name der neuen Kategorie" aria-label="Name der neuen Kategorie" autocomplete="off" maxlength="40"><button class="btn" type="submit">Anlegen</button><button class="btn ghost" type="button" id="tcCancel">Abbrechen</button></form>
   <div class="bar"><span id="todoInfo"></span><button class="btn ghost" id="todoHide">Erledigte ausblenden</button></div>
   <div class="cats" id="todos"></div>
 </section>
@@ -848,15 +849,18 @@ function renderShop(){
 
 /* ---------- To-dos ---------- */
 const LISTS=['Haushalt','Erledigungen','Garten','Baby & Familie'];
-$('todoList').innerHTML=LISTS.map(l=>`<option>${esc(l)}</option>`).join('');
+let todoCats=ls.get('todocats',[]);
+const allLists=()=>[...new Set(LISTS.concat(todoCats.map(c=>c.n)))];
+function fillTodoList(sel){const v=sel||$('todoList').value;$('todoList').innerHTML=allLists().map(l=>`<option>${esc(l)}</option>`).join('')+'<option value="__new">+ Neue Kategorie …</option>';if(allLists().includes(v))$('todoList').value=v}
+fillTodoList();
 $('todoWho').innerHTML='<option value="">Alle</option>'+members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');
 let todoHide=false;
 function renderTodos(){
   const shown=todos.filter(t=>!(todoHide&&t.done));
   $('todoInfo').textContent=todos.filter(t=>!t.done).length+' offen · '+todos.filter(t=>t.done).length+' erledigt';
-  const lists=[...new Set(LISTS.concat(todos.map(t=>t.list)))].filter(l=>shown.some(t=>t.list===l));
+  const lists=[...new Set(allLists().concat(todos.map(t=>t.list)))].filter(l=>shown.some(t=>t.list===l)||todoCats.some(c=>c.n===l));
   const sorted=a=>a.slice().sort((x,y)=>(x.done-y.done)||((x.due||'9')>(y.due||'9')?1:-1)||x.ts-y.ts);
-  $('todos').innerHTML=lists.length?lists.map(l=>`<div class="cat"><h3>${esc(l)}</h3>${sorted(shown.filter(t=>t.list===l)).map(t=>{const m=members.find(x=>x.id===t.who);const late=t.due&&!t.done&&t.due<todayIso;return `<label class="it${t.done?' done':''}"><input type="checkbox" data-todo="${esc(t.id)}"${t.done?' checked':''}><span>${esc(t.t)}${t.due?` <small class="${late?'warn':'none'}">· ${late?'überfällig ':''}${esc(fdate(t.due))}</small>`:''}</span>${m?`<i class="dot" style="background:${m.c};width:22px;height:22px;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center" title="${esc(m.name)}">${esc(m.name[0])}</i>`:''}<button class="x" type="button" data-tdel="${esc(t.id)}" aria-label="${esc(t.t)} löschen">×</button></label>`}).join('')}</div>`).join(''):'<p class="none">Keine Aufgaben. Leg oben die erste an.</p>';
+  $('todos').innerHTML=lists.length?lists.map(l=>{const cc=todoCats.find(c=>c.n===l);return `<div class="cat"><h3>${esc(l)}${cc&&!todos.some(t=>t.list===l)?` <button class="lnk" type="button" data-tcdel="${esc(cc.id)}" style="font-weight:400;font-size:14px">Kategorie löschen</button>`:''}</h3>${shown.some(t=>t.list===l)?'':'<p class="none" style="margin:4px 0 8px">Noch keine Aufgaben.</p>'}${sorted(shown.filter(t=>t.list===l)).map(t=>{const m=members.find(x=>x.id===t.who);const late=t.due&&!t.done&&t.due<todayIso;return `<label class="it${t.done?' done':''}"><input type="checkbox" data-todo="${esc(t.id)}"${t.done?' checked':''}><span>${esc(t.t)}${t.due?` <small class="${late?'warn':'none'}">· ${late?'überfällig ':''}${esc(fdate(t.due))}</small>`:''}</span>${m?`<i class="dot" style="background:${m.c};width:22px;height:22px;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center" title="${esc(m.name)}">${esc(m.name[0])}</i>`:''}<button class="x" type="button" data-tdel="${esc(t.id)}" aria-label="${esc(t.t)} löschen">×</button></label>`}).join('')}</div>`}).join(''):'<p class="none">Keine Aufgaben. Leg oben die erste an.</p>';
   $('todoHide').textContent=todoHide?'Erledigte zeigen':'Erledigte ausblenden';
 }
 
@@ -1192,7 +1196,13 @@ $('slDel').addEventListener('click',()=>{const b=$('slDel'),c=curList();if(!c)re
   slArm=false;b.textContent='Liste löschen';const its=items.filter(x=>x.list===c);items=items.filter(x=>x.list!==c);its.forEach(x=>del('items/'+x.id));
   shopLists=shopLists.filter(l=>l.id!==c);del('shoplists/'+c);if(!db)ls.set('shoplists',shopLists);shopView='week';ls.set('shopview',shopView);renderShop()});
 
-$('todoForm').addEventListener('submit',e=>{e.preventDefault();const t=$('todoText').value.trim();if(!t)return;const o={id:uid(),t,list:$('todoList').value,who:$('todoWho').value,due:$('todoDue').value,done:false,ts:Date.now()};todos.push(o);$('todoText').value='';$('todoDue').value='';renderTodos();save('todos/'+o.id,o)});
+$('todoList').addEventListener('change',()=>{if($('todoList').value!=='__new')return;$('tcForm').hidden=false;$('tcName').focus()});
+$('tcCancel').addEventListener('click',()=>{$('tcForm').hidden=true;$('tcName').value='';fillTodoList(LISTS[0])});
+$('tcForm').addEventListener('submit',e=>{e.preventDefault();const n=$('tcName').value.trim().replace(/\s+/g,' ');if(!n)return;
+  if(!allLists().some(l=>l.toLowerCase()===n.toLowerCase())){const o={id:uid(),n,ts:Date.now()};todoCats.push(o);if(db)save('todocats/'+o.id,o);else ls.set('todocats',todoCats)}
+  $('tcName').value='';$('tcForm').hidden=true;fillTodoList(allLists().find(l=>l.toLowerCase()===n.toLowerCase()));renderTodos();$('todoText').focus()});
+$('todos').addEventListener('click',e=>{const b=e.target.closest('[data-tcdel]');if(!b)return;e.preventDefault();const id=b.dataset.tcdel;todoCats=todoCats.filter(c=>c.id!==id);if(db)del('todocats/'+id);else ls.set('todocats',todoCats);fillTodoList();renderTodos()});
+$('todoForm').addEventListener('submit',e=>{e.preventDefault();const t=$('todoText').value.trim();if(!t)return;const o={id:uid(),t,list:($('todoList').value==='__new'?LISTS[0]:$('todoList').value),who:$('todoWho').value,due:$('todoDue').value,done:false,ts:Date.now()};todos.push(o);$('todoText').value='';$('todoDue').value='';renderTodos();save('todos/'+o.id,o)});
 $('todos').addEventListener('change',e=>{const c=e.target.closest('input[data-todo]');if(!c)return;const t=todos.find(x=>x.id===c.dataset.todo);if(!t)return;t.done=c.checked;renderTodos();save('todos/'+t.id,{...t})});
 $('todos').addEventListener('click',e=>{const b=e.target.closest('[data-tdel]');if(!b)return;e.preventDefault();todos=todos.filter(x=>x.id!==b.dataset.tdel);renderTodos();del('todos/'+b.dataset.tdel)});
 $('todoHide').addEventListener('click',()=>{todoHide=!todoHide;renderTodos()});
@@ -1690,6 +1700,7 @@ $('status').textContent='Vorschau: Änderungen bleiben nur auf diesem Gerät';
   db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>d.data()).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderShop()},()=>{});
   db.collection('nutx').onSnapshot(s=>{nutx=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.d&&v.g);renderNut()},()=>{});
   db.collection('expenses').onSnapshot(s=>{const mo=$('month').value;expenses=s.docs.map(d=>d.data()).filter(v=>v&&v.id);renderBudget();if(mo&&[...$('month').options].some(o=>o.value===mo)){$('month').value=mo;renderBudget()}},()=>{});
+  db.collection('todocats').onSnapshot(s=>{todoCats=s.docs.map(d=>d.data()).filter(v=>v&&v.id&&v.n).sort((a,b)=>a.ts-b.ts);fillTodoList();renderTodos()},()=>{});
   db.collection('todos').onSnapshot(s=>{todos=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id);renderTodos()},()=>{});
   db.collection('contracts').onSnapshot(s=>{contracts=s.docs.map(d=>({...d.data()})).filter(v=>v&&v.id).sort((a,b)=>a.ts-b.ts);renderContracts()},()=>{});
   db.collection('extcal').onSnapshot(s=>{calExt=[];s.docs.forEach(d=>{const v=d.data();if(v&&typeof v.id==='string'&&v.id)calExt.push(v)});if(calRaw.length||calExt.length)renderCals(calRaw)},()=>{});
