@@ -84,8 +84,8 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
     </div>
     <div class="who" id="who"></div>
     <nav role="tablist" id="nav">
-      <button role="tab" id="t-kalender" aria-selected="false">Kalender</button>
-      <button role="tab" id="t-woche" aria-selected="true">Woche</button>
+      <button role="tab" id="t-kalender" aria-selected="true">Kalender</button>
+      <button role="tab" id="t-woche" aria-selected="false">Woche</button>
       <button role="tab" id="t-einkauf" aria-selected="false">Einkauf</button>
       <button role="tab" id="t-rezepte" aria-selected="false">Rezepte</button>
       <button role="tab" id="t-baby" aria-selected="false">Baby</button>
@@ -1030,10 +1030,10 @@ function openRec(id){recOpen=id;rdArm=false;$('rdDel').textContent='Rezept lösc
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
-const tabs=['woche','kalender','einkauf','todo','budget','finanzen','vertraege','rezepte','baby','personen'];
+const tabs=['kalender','woche','einkauf','rezepte','baby','todo','budget','finanzen','vertraege','personen'];
 const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!(t==='woche'||(t==='einkauf'&&shopView==='week'))};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
-const h0=location.hash.slice(1);if(tabs.includes(h0))show(h0);
+const h0=location.hash.slice(1);show(tabs.includes(h0)?h0:'kalender');
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
 
 /* ---------- Speichern ---------- */
