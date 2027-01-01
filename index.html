@@ -89,6 +89,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button role="tab" id="t-einkauf" aria-selected="false">Einkauf</button>
       <button role="tab" id="t-rezepte" aria-selected="false">Rezepte</button>
       <button role="tab" id="t-baby" aria-selected="false">Baby</button>
+      <button role="tab" id="t-elterngeld" aria-selected="false">Elterngeld</button>
       <button role="tab" id="t-todo" aria-selected="false">To-dos</button>
       <button role="tab" id="t-budget" aria-selected="false">Budget</button>
       <button role="tab" id="t-finanzen" aria-selected="false">Finanzen</button>
@@ -383,6 +384,10 @@ form.add input,form.add select{flex:1 1 180px;width:auto;min-height:44px;border-
 #p-baby .bcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 16px}#p-baby .bcols .card,#p-baby>div>.card{margin-top:16px}#p-baby ul{margin:0;padding-left:18px}#p-baby li{margin:4px 0}
 #p-baby .bgrp{margin-top:14px}#p-baby .bgrp h4{margin:0 0 4px;font-size:15px}#p-baby .bgrp h4 small{font-weight:400;color:var(--mut)}
 #p-baby .bck{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}#p-baby .bck .it{flex:1;border:0}#p-baby .bck .it small{display:block;color:var(--mut);font-size:13px}#p-baby .bck.dn span{text-decoration:line-through;color:var(--mut)}
+#p-elterngeld .egcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 16px}#p-elterngeld .card{margin-top:16px}#p-elterngeld .egopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px;margin-top:10px}
+#p-elterngeld .egres{display:grid;grid-template-columns:1fr auto;gap:2px 12px;background:var(--pri2);border-radius:12px;padding:10px 12px;margin-top:10px}#p-elterngeld .egres b{text-align:right}#p-elterngeld .egres.big b{font-size:18px}
+#p-elterngeld .egtw{overflow-x:auto}#p-elterngeld .egt{width:100%;border-collapse:collapse}#p-elterngeld .egt th,#p-elterngeld .egt td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}#p-elterngeld .egt select{min-height:40px;max-width:170px;width:100%}#p-elterngeld .egt small{display:block;color:var(--mut);font-size:12px;margin-top:2px}#p-elterngeld .egd{font-size:13px;color:var(--mut);white-space:nowrap}
+#p-elterngeld .egmsg{border-radius:12px;padding:8px 12px;margin-bottom:10px;background:var(--pri2)}#p-elterngeld .egmsg p{margin:4px 0}#p-elterngeld .egmsg.bad{background:light-dark(#fde7e6,#4a1f1c)}
 #p-baby .bdue{font-size:12px;white-space:nowrap;color:var(--mut)}#p-baby .bck.soon .bdue{color:var(--ink);font-weight:600}#p-baby .bck.late .bdue{color:light-dark(#b3261e,#ff8a80);font-weight:600}
 #p-baby .bad{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#p-baby .bad input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:var(--card);color:inherit}#p-baby #bAddT{flex:1 1 200px}
 #p-finanzen{--f1:light-dark(#257de0,#338ced);--f2:light-dark(#f47230,#e76624);--f3:light-dark(#00b894,#00a888);--f4:light-dark(#f2a600,#d28e05);--fgr:light-dark(#ece4ea,#33262f)}
@@ -427,6 +432,7 @@ svg.fc{width:100%;height:auto;display:block}
   <div class="card"><div class="bar" style="margin:0"><h3 style="margin:0">Schwangerschaft</h3><span class="f" style="margin:0;display:flex;align-items:center;gap:8px"><label for="bEt" style="margin:0">Errechneter Termin (ET)</label><input type="date" id="bEt" style="min-height:40px"></span></div><p class="fsub" id="bMsg" role="status" style="margin:4px 0 0"></p></div>
   <div id="babyBody"></div>
 </section>
+<section id="p-elterngeld" hidden><div id="egBody"></div></section>
 <section id="p-vertraege" hidden>
   <div class="kpis" id="ctKpis"></div>
   <div class="two">
@@ -586,6 +592,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
 <script src="fin.js?v=25"></script>
 <script src="baby-weeks.js?v=1"></script>
 <script src="baby.js?v=1"></script>
+<script src="elterngeld.js?v=1"></script>
 <script src="nutrition.js?v=1"></script>
 <script>
 {
@@ -1046,8 +1053,8 @@ function openRec(id){recOpen=id;rdArm=false;$('rdDel').textContent='Rezept lösc
 function all(){renderWeek();renderShop();}
 
 /* ---------- Tabs ---------- */
-const tabs=['kalender','woche','einkauf','rezepte','baby','todo','budget','finanzen','vertraege','personen'];
-const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!(t==='woche'||(t==='einkauf'&&shopView==='week'))};
+const tabs=['kalender','woche','einkauf','rezepte','baby','elterngeld','todo','budget','finanzen','vertraege','personen'];
+const show=t=>{tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});if(t==='finanzen'&&window.finRender)window.finRender();if(t==='elterngeld'&&window.egRender)window.egRender();if(t==='baby'&&window.babyRender)window.babyRender();if(t==='vertraege'&&typeof renderAuto==='function')renderAuto();$('weeks').hidden=$('weekLabel').hidden=!(t==='woche'||(t==='einkauf'&&shopView==='week'))};
 tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>{show(t);try{history.replaceState(null,'','#'+t)}catch(e){}}));
 const h0=location.hash.slice(1);show(tabs.includes(h0)?h0:'kalender');
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(tabs.includes(h))show(h)});
