@@ -543,24 +543,7 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
       <div class="imfoot" id="imFoot" hidden><button class="btn" type="button" id="imSave">Ausgewählte übernehmen</button><span class="none" id="imCost"></span></div>
     </div>
   </dialog>
-  <dialog class="recd" id="recD" aria-labelledby="rdT">
-    <button class="ib close" type="button" id="rdClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <img class="hero" id="rdImg" alt="" hidden>
-    <div class="in">
-      <h2 id="rdT"></h2><p class="meta" id="rdMeta"></p>
-      <div class="acts">
-        <button class="ib" type="button" id="rdShop" title="Zutaten auf die Einkaufsliste" aria-label="Zutaten auf die Einkaufsliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 7H6"/></svg></button>
-        <button class="ib" type="button" id="rdPlan" title="In den Essensplan" aria-label="In den Essensplan" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></button>
-        <span class="none" id="rdMsg" role="status" style="font-size:14px"></span>
-      </div>
-      <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
-      <div id="rdSt"></div>
-      <label class="wl" id="wlBox" hidden><input type="checkbox" id="wlOn"> Bildschirm bleibt an, solange das Rezept offen ist</label>
-      <div id="rdNut"></div>
-      <div id="rdBody"></div>
-      <p style="margin:20px 0 0;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost" type="button" id="rdDel">Rezept löschen</button></p>
-    </div>
-  </dialog>
+  
   <p class="note">Importierte Rezepte werden gemeinsam gespeichert. Die Supermarkt-Bereiche der Zutaten schätzt der Helfer anhand des Namens. Mengen werden für mindestens 4 Portionen berechnet, damit Reste fürs Mittagessen am nächsten Tag bleiben. Fehlt bei einem Rezept die Portionszahl, kommt die Rezeptmenge ohne Hochrechnen auf die Einkaufsliste.</p>
 </section>
 
@@ -584,7 +567,25 @@ dialog.recd::backdrop{background:rgba(20,10,18,.55)}
   </div>
   <p class="note">Änderungen werden sofort gemeinsam gespeichert. Termine aus dem Kalender einer Person zählen für sie, auch wenn im Kürzel kein Name steht, z. B. „[weg] Kino“. Zuordnen kannst du nur Kalender, die in deinem Google-Konto sichtbar sind, also deine eigenen oder für dich freigegebene. Die Essensvorlieben erkennt der Helfer an den Tags und Zutaten der Rezepte. Das ist eine Schätzung, prüf im Zweifel das Rezept.</p>
 </section>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 8px">App-Stand 01.01.2027, 20:30</p></main>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 8px">App-Stand 01.01.2027, 20:45</p></main>
+<dialog class="recd" id="recD" aria-labelledby="rdT">
+    <button class="ib close" type="button" id="rdClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <img class="hero" id="rdImg" alt="" hidden>
+    <div class="in">
+      <h2 id="rdT"></h2><p class="meta" id="rdMeta"></p>
+      <div class="acts">
+        <button class="ib" type="button" id="rdShop" title="Zutaten auf die Einkaufsliste" aria-label="Zutaten auf die Einkaufsliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 7H6"/></svg></button>
+        <button class="ib" type="button" id="rdPlan" title="In den Essensplan" aria-label="In den Essensplan" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></button>
+        <span class="none" id="rdMsg" role="status" style="font-size:14px"></span>
+      </div>
+      <div class="pick" id="rdPick" hidden><div class="f" style="margin:0"><label for="rdDate">Für welchen Tag?</label><input id="rdDate" type="date"></div><button class="btn" type="button" id="rdPlanOk">Eintragen</button></div>
+      <div id="rdSt"></div>
+      <label class="wl" id="wlBox" hidden><input type="checkbox" id="wlOn"> Bildschirm bleibt an, solange das Rezept offen ist</label>
+      <div id="rdNut"></div>
+      <div id="rdBody"></div>
+      <p style="margin:20px 0 0;border-top:1px solid var(--line);padding-top:14px"><button class="btn ghost" type="button" id="rdDel">Rezept löschen</button></p>
+    </div>
+  </dialog>
 
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="app-google.js?v=21"></script>
