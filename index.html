@@ -251,6 +251,7 @@ select,.f input{width:100%;font-size:16px;min-height:44px;border-radius:10px;bor
 .cat h3{font-size:16px;margin-bottom:6px;color:var(--hd)}
 .it{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);cursor:pointer}
 .cat h3+.it{border-top:0}
+#days .meal,#days .opt{-webkit-touch-callout:none}
 #cats .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#cats .sedit{flex-wrap:wrap;gap:8px;padding:8px 0;cursor:default}#cats .sedit input{flex:1 1 120px;min-width:0;-webkit-user-select:text;user-select:text}#cats .sedit #seA{flex:0 1 110px}
 .it input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .it span{flex:1}
@@ -775,7 +776,7 @@ function renderWeek(){renderNut();
     const f=info(i),r=byId[rid(i)],own=!!plan[iso(d)];
     const evs=f.ev.length?f.ev.map(e=>{const m=members.find(x=>x.id===e.p);return `<div class="ev"><i class="dot" style="background:${m?m.c:'var(--acc)'}"></i><div>${m?esc(m.name)+': ':''}${esc(e.t)} <em>${e.typ==='weg'?'(isst nicht mit)':e.typ==='spaet'?'(kommt spät)':e.typ==='gaeste'?'(+'+e.n+')':''}</em></div></div>`}).join(''):'<p class="none">Keine Termine am Abend</p>';
     const home=members.map(m=>`<i class="dot${f.away.has(m.id)?' off':''}" style="background:${m.c}" title="${esc(m.name)}">${esc(m.name[0])}</i>`).join('');
-    return `<article class="day${iso(d)===todayIso?' today':''}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs}
+    return `<article class="day${iso(d)===todayIso?' today':''}" data-day="${i}"><h3>${DN[i]} <small>${fmt(d)}</small></h3>${evs}
       <div class="home">Beim Essen: ${home}${f.guests?` <span class="tag">+${f.guests}</span>`:''}</div>
       <div class="meal">${emp(i)?'':optsHtml(i,d)}${emp(i)?`<label for="m${i}">Abendessen (kein Gericht geplant)</label>
       <select id="m${i}" data-i="${i}"><option value="" selected>Gericht wählen …</option>${R.filter(x=>x.st!=='archiv').map(x=>`<option value="${x.id}">${esc(x.n)}${x.st==='neu'?' (neu)':''}</option>`).join('')}</select></div></article>`:`<div class="mh"><label for="m${i}">${pend(i)?'Oder selbst wählen':'Abendessen'+(own?(aiBy[iso(d)]?' (von Claude)':' (selbst gewählt)'):' (Vorschlag)')}</label><button class="lnk" type="button" data-clr="${i}">Gericht löschen</button></div>
@@ -1071,6 +1072,18 @@ $('days').addEventListener('change',e=>{
 $('nut').addEventListener('click',e=>{const b=e.target.closest('[data-nrec]');if(b){openRec(b.dataset.nrec);return}
   const g=e.target.closest('[data-nxg]');if(g){nxG=g.dataset.nxg;const t=$('nxText').value,dv=$('nxDay').value;renderNut();$('nxText').value=t;$('nxDay').value=dv;$('nxText').focus();return}
   const x=e.target.closest('[data-nxdel]');if(x){const id=x.dataset.nxdel;nutx=nutx.filter(v=>v.id!==id);if(!db)ls.set('nutx',nutx);del('nutx/'+id);renderNut()}});
+/* Langes Drücken auf ein Gericht (Vorschlag, Auswahl oder Tageskarte) öffnet das Rezept */
+{let t=null,xy=null,fired=false;const stop=()=>{clearTimeout(t);t=null};
+  const recOf=el=>{const o=el.closest('.opt');if(o){const x=(aiOpts[o.dataset.opt]||[]).filter(y=>byId[y.r])[+o.dataset.oj];return x&&x.r}
+    const sl=el.closest('select[data-i]');if(sl&&sl.value&&byId[sl.value])return sl.value;
+    const a=el.closest('[data-day]');if(!a||el.closest('button,input,a,.rate'))return null;const i=+a.dataset.day;return !emp(i)&&!pend(i)&&byId[rid(i)]?rid(i):null};
+  $('days').addEventListener('pointerdown',e=>{const id=recOf(e.target);if(!id)return;fired=false;xy=[e.clientX,e.clientY];stop();
+    t=setTimeout(()=>{t=null;fired=true;const a=document.activeElement;if(a&&a.blur)a.blur();if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}openRec(id)},550)});
+  $('days').addEventListener('pointermove',e=>{if(t&&xy&&Math.hypot(e.clientX-xy[0],e.clientY-xy[1])>10)stop()});
+  ['pointerup','pointercancel'].forEach(k=>$('days').addEventListener(k,stop));
+  $('days').addEventListener('touchend',e=>{if(fired){e.preventDefault();fired=false}},{passive:false});
+  $('days').addEventListener('click',e=>{if(fired){e.preventDefault();e.stopImmediatePropagation();fired=false}},true);
+  $('days').addEventListener('contextmenu',e=>{if(e.target.closest('[data-day]'))e.preventDefault()});}
 $('days').addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if(c){clearDay(iso(days[+c.dataset.clr]));all();return}
   const o=e.target.closest('[data-opt]');if(o){const k=o.dataset.opt,x=(aiOpts[k]||[])[+o.dataset.oj];if(!x||!byId[x.r])return;plan[k]=x.r;if(x.src==='auto'){delete aiWhy[k];delete aiBy[k];all();save('plan/'+k,{date:k,r:x.r,opts:aiOpts[k]})}else{aiWhy[k]=x.why||'';aiBy[k]=true;all();save('plan/'+k,{date:k,r:x.r,why:x.why||'',by:'claude',opts:aiOpts[k]})}return}
   const b=e.target.closest('[data-rate]');if(!b)return;const k=b.dataset.rate,i=+b.dataset.ri,old=ratings[k],r=rid(i);
