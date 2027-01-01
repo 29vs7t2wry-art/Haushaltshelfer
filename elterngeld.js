@@ -1,6 +1,6 @@
 /* McRösti-Planer: Reiter „Elterngeld“ (Schätzung nach BEEG, Stand für Geburten bis 31.10.2027).
-   Rechenweg nach §§ 2, 2a, 2c, 2e, 2f, 3, 4, 4a, 4b BEEG. Steuern kommen aus der Gehaltsabrechnung (eigene Eingabe),
-   Sozialabgaben und Werbungskosten werden wie bei der Elterngeldstelle pauschal abgezogen.
+   Rechenweg nach §§ 2, 2a, 2c, 2e, 2f, 3, 4, 4a, 4b BEEG. Lohnsteuer und Soli nach dem Programmablaufplan 2026
+   (vendor/lohnsteuer2026.js, § 2e: PAP vom 1.1. des Jahres vor der Geburt), Sozialabgaben und Werbungskosten pauschal.
    Daten im gemeinsamen Speicher: elterngeld/cfg (nur für Haushaltsmitglieder sichtbar), nichts davon im Code. */
 (function(){
 const $=i=>document.getElementById(i);
@@ -11,6 +11,7 @@ const pdate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const fd=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
 const eur=v=>(Math.round(v*100)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const numD=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)&&x>0?x:0};
 const num=v=>{const x=parseFloat(String(v??'').replace(/\./g,'').replace(',','.'));return isFinite(x)&&x>0?x:0};
 
 /* Werte aus dem Gesetz (BEEG in der Fassung für Geburten ab 1.4.2025 bis 31.10.2027) */
@@ -19,7 +20,8 @@ const MON=32,BASISMAX=14;
 const OPT=[['','–'],['B','Basis'],['BT','Basis + Teilzeit'],['P','Plus'],['PT','Plus + Teilzeit'],['PB','Partnerschaftsbonus']];
 const isB=v=>v==='B'||v==='BT',isP=v=>v==='P'||v==='PT'||v==='PB',withTz=v=>v==='BT'||v==='PT'||v==='PB';
 
-const P0=()=>({name:'',mom:false,brutto:'',lst:'',soli:'',kirche:false,kv:true,rv:true,av:true,tzBrutto:'',tzLst:'',tzSoli:''});
+const sel=(k,i,l,opts,h,v)=>`<div class="f"><label for="eg${k}${i}">${l}</label><select id="eg${k}${i}" data-eg="${k}" data-i="${i}">${opts.map(o=>`<option value="${o[0]}"${o[0]===String(v)?' selected':''}>${o[1]}</option>`).join('')}</select>${h?`<small class="fsub">${h}</small>`:''}</div>`;
+const P0=()=>({name:'',mom:false,brutto:'',stkl:'4',fak:'',zkf:'0',kvz:'2,9',kirche:false,kv:true,rv:true,av:true,tzBrutto:'',tzStkl:''});
 let tzOpen=[false,false],db=null,started=false,et='',cfg=null,showAll=false,saveT=null;
 const def=()=>({birth:'',mu12:false,gesch:false,mehr:0,grenze:false,p:[{...P0(),name:'Elternteil 1',mom:true},{...P0(),name:'Elternteil 2'}],plan:[Array(MON).fill(''),Array(MON).fill('')]});
 function norm(v){const d=def();v=v&&typeof v==='object'?v:{};const o={...d,...v};
@@ -28,13 +30,19 @@ function norm(v){const d=def();v=v&&typeof v==='object'?v:{};const o={...d,...v}
   o.mehr=Math.max(0,Math.min(5,Math.round(+o.mehr||0)));return o}
 
 /* Elterngeld-Netto: Brutto − 1/12 Arbeitnehmer-Pauschbetrag − Steuern − pauschale Sozialabgaben (§ 2c, 2e, 2f) */
-function netto(b,lst,soli,p){b=num(b);if(!b)return 0;lst=num(lst);soli=num(soli);
+/* Steuern nach § 2e: Lohnsteuer mit Steuerklasse (ohne VI) und Faktor, Vorsorgepauschale ohne Kinderlosenzuschlag
+   (§ 55 Abs. 3 SGB XI), bei privat Versicherten ohne Kranken-/Pflegeanteil; Soli und 8 % Kirchensteuer mit Kinderfreibeträgen. */
+function tax(b,stkl,p){b=num(b);const L=window.hhLSt2026;if(!b||!L)return {lst:0,soli:0,kist:0,ok:!!L};
+  const st=Math.min(5,Math.max(1,Math.round(+stkl||4))),f=numD(p.fak);
+  const r=L({LZZ:2,RE4:Math.round(b*100),STKL:st,af:1,f:st===4&&f>0&&f<1?Math.round(f*1000)/1000:1,KRV:p.rv?0:1,ALV:p.av?0:1,PKV:p.kv?0:1,PKPV:0,KVZ:p.kv?Math.round(numD(p.kvz)*100)/100:0,PVZ:0,PVA:0,PVS:0,ZKF:Math.max(0,Math.round(numD(p.zkf)*2)/2),R:1});
+  const lst=r.LSTLZZ/100,soli=r.SOLZLZZ/100,kist=p.kirche?Math.floor(r.BK*R.kist)/100:0;return {lst,soli,kist,ok:true}}
+function netto(b,stkl,p){b=num(b);if(!b)return 0;const t=tax(b,stkl,p);
   const sv=b*((p.kv?R.kv:0)+(p.rv?R.rv:0)+(p.av?R.av:0));
-  return Math.max(0,b-R.wk-lst-soli-(p.kirche?lst*R.kist:0)-sv)}
+  return Math.max(0,b-R.wk-t.lst-t.soli-t.kist-sv)}
 /* Ersatzrate nach § 2 Abs. 1 und 2 */
 function rate(E){if(E<1000)return Math.min(100,67+0.1*Math.floor((1000-E)/2))/100;if(E>1200)return Math.max(65,67-0.1*Math.floor((E-1200)/2))/100;return 0.67}
 const r2=v=>Math.round(v*100)/100;
-function amounts(p){const E=netto(p.brutto,p.lst,p.soli,p),Et=netto(p.tzBrutto,p.tzLst,p.tzSoli,p),q=rate(E),base=Math.min(E,R.cap);
+function amounts(p){const E=netto(p.brutto,p.stkl,p),Et=netto(p.tzBrutto,p.tzStkl||p.stkl,p),q=rate(E),base=Math.min(E,R.cap);
   const b0=Math.min(R.max,Math.max(R.min,q*base));            // Basis ohne Einkommen
   const bT=Math.min(R.max,Math.max(R.min,q*Math.max(0,base-Et))); // Basis mit Teilzeit (Differenz, § 2 Abs. 3)
   const p0=b0/2;                                                   // Plus ohne Einkommen (§ 4a)
@@ -79,24 +87,26 @@ function calc(){const b=birth(),A=cfg.p.map(amounts),rows=[],err=[],warn=[];let 
     warn.push('Partnerschaftsbonus nur, wenn beide in diesen Monaten im Durchschnitt 24 bis 32 Wochenstunden arbeiten (§ 4b).')}
   if(mom>=0&&b){for(let n=0;n<3;n++){const m=muDays(b,n);if(m.cov&&pl[mom][n]&&!isB(pl[mom][n]))err.push(`${nm(mom)}: Monate mit Mutterschutz zählen als Basiselterngeld (Monat ${n+1}).`);if(m.cov&&!pl[mom][n])warn.push(`${nm(mom)}: Monat ${n+1} liegt im Mutterschutz und zählt als Basis-Monat. Trag ihn als „Basis“ ein.`)}}
   for(let i=0;i<2;i++)if(pl[i].some(withTz)&&!num(cfg.p[i].tzBrutto))warn.push(`${nm(i)}: Für Monate mit Teilzeit fehlt das Brutto in Teilzeit, gerechnet wird mit 0 €.`);
-  for(let i=0;i<2;i++)if(pl[i].some(withTz)&&num(cfg.p[i].tzBrutto)&&!num(cfg.p[i].tzLst))warn.push(`${nm(i)}: Lohnsteuer in Teilzeit ist leer. Ist sie wirklich 0 €?`);
+  if(!window.hhLSt2026)err.push('Die Lohnsteuer-Berechnung ist nicht geladen. Bitte die Seite neu laden.');
   if(!b)warn.push('Ohne Geburtstermin kann ich Mutterschutz und Zeiträume nicht berechnen. Trag den ET im Reiter Baby oder hier ein.');
   return {A,rows,sum,err,warn:[...new Set(warn)]}}
 
 /* ---------- Darstellung ---------- */
-function pCard(i){const p=cfg.p[i],A=amounts(p),f=(k,l,h)=>`<div class="f"><label for="eg${k}${i}">${l}</label><input id="eg${k}${i}" data-eg="${k}" data-i="${i}" inputmode="decimal" value="${esc(p[k])}" placeholder="0">${h?`<small class="fsub">${h}</small>`:''}</div>`,
+function pCard(i){const p=cfg.p[i],A=amounts(p),T=tax(p.brutto,p.stkl,p),Tt=tax(p.tzBrutto,p.tzStkl||p.stkl,p),s=(k,l,o,h)=>sel(k,i,l,o,h,p[k]),f=(k,l,h)=>`<div class="f"><label for="eg${k}${i}">${l}</label><input id="eg${k}${i}" data-eg="${k}" data-i="${i}" inputmode="decimal" value="${esc(p[k])}" placeholder="0">${h?`<small class="fsub">${h}</small>`:''}</div>`,
   c=(k,l)=>`<label class="it" style="border:0;min-height:36px"><input type="checkbox" data-eg="${k}" data-i="${i}"${p[k]?' checked':''}><span>${l}</span></label>`;
   return `<div class="card"><div class="f"><label for="egname${i}">Name</label><input id="egname${i}" data-eg="name" data-i="${i}" value="${esc(p.name)}" maxlength="30"></div>
   ${c('mom','bringt das Kind zur Welt (Mutterschutz)')}
   <h4 style="margin:12px 0 4px">Einkommen vor der Geburt (Monatsdurchschnitt)</h4>
   <p class="fsub" style="margin:0 0 8px">Die 12 Kalendermonate vor dem Geburtsmonat, bei der Mutter vor Beginn des Mutterschutzes. Nur laufendes Gehalt, ohne Weihnachts- oder Urlaubsgeld.</p>
-  ${f('brutto','Brutto pro Monat (€)')}${f('lst','Lohnsteuer pro Monat (€)','steht auf der Gehaltsabrechnung')}${f('soli','Solidaritätszuschlag pro Monat (€)','meist 0')}
+  ${f('brutto','Brutto pro Monat (€)')}
+  <div class="egopts" style="margin:0">${s('stkl','Steuerklasse',[1,2,3,4,5].map(n=>[String(n),['I','II','III','IV','V'][n-1]]),'Steuerklasse im Bemessungszeitraum')}${p.stkl==='4'?f('fak','Faktor (nur bei IV mit Faktor)','z. B. 0,935, leer = ohne'):''}</div>
+  <div class="egopts" style="margin:0">${f('zkf','Kinderfreibeträge (Zähler)','beim ersten Kind 0')}${p.kv?f('kvz','Zusatzbeitrag Krankenkasse (%)','Durchschnitt 2026: 2,9'):''}</div>
   ${c('kirche','Kirchensteuerpflichtig')}${c('kv','gesetzlich kranken- und pflegeversichert')}${c('rv','rentenversicherungspflichtig')}${c('av','arbeitslosenversicherungspflichtig')}
-  <div class="egres"><span>Elterngeld-Netto</span><b>${eur(A.E)}</b><span>Ersatzrate</span><b>${(A.q*100).toLocaleString('de-DE',{maximumFractionDigits:1})} %</b><span>Basiselterngeld</span><b>${eur(extra('B',A.B))}</b><span>Elterngeld Plus</span><b>${eur(extra('P',A.P))}</b></div>
+  <div class="egres"><span>Lohnsteuer</span><b>${eur(T.lst)}</b>${T.soli?`<span>Solidaritätszuschlag</span><b>${eur(T.soli)}</b>`:''}${p.kirche?`<span>Kirchensteuer (8 %)</span><b>${eur(T.kist)}</b>`:''}<span>Elterngeld-Netto</span><b>${eur(A.E)}</b><span>Ersatzrate</span><b>${(A.q*100).toLocaleString('de-DE',{maximumFractionDigits:1})} %</b><span>Basiselterngeld</span><b>${eur(extra('B',A.B))}</b><span>Elterngeld Plus</span><b>${eur(extra('P',A.P))}</b></div>
   <details data-egtz="${i}" style="margin-top:10px"${tzOpen[i]||num(p.tzBrutto)?' open':''}><summary>Teilzeit während des Elterngelds</summary>
-  <p class="fsub" style="margin:6px 0 8px">Für Monate mit „+ Teilzeit“ und Partnerschaftsbonus. Lohnsteuer z. B. aus einem Brutto-Netto-Rechner.</p>
-  ${f('tzBrutto','Brutto in Teilzeit pro Monat (€)')}${f('tzLst','Lohnsteuer in Teilzeit (€)')}${f('tzSoli','Soli in Teilzeit (€)')}
-  <div class="egres"><span>Netto in Teilzeit</span><b>${eur(A.Et)}</b><span>Basis + Teilzeit</span><b>${eur(extra('BT',A.BT))}</b><span>Plus + Teilzeit</span><b>${eur(extra('PT',A.PT))}</b></div></details></div>`}
+  <p class="fsub" style="margin:6px 0 8px">Für Monate mit „+ Teilzeit“ und Partnerschaftsbonus.</p>
+  ${f('tzBrutto','Brutto in Teilzeit pro Monat (€)')}${s('tzStkl','Steuerklasse in Teilzeit',[['','wie oben'],...[1,2,3,4,5].map(n=>[String(n),['I','II','III','IV','V'][n-1]])])}
+  <div class="egres"><span>Lohnsteuer in Teilzeit</span><b>${eur(Tt.lst)}</b><span>Netto in Teilzeit</span><b>${eur(A.Et)}</b><span>Basis + Teilzeit</span><b>${eur(extra('BT',A.BT))}</b><span>Plus + Teilzeit</span><b>${eur(extra('PT',A.PT))}</b></div></details></div>`}
 
 function render(){const el=$('egBody');if(!el||!cfg)return;const act=document.activeElement,aid=act&&act.id,sel=act&&act.selectionStart;
   const C=calc(),b=birth(),nm=i=>esc(cfg.p[i].name||('Elternteil '+(i+1)));
@@ -119,7 +129,7 @@ function render(){const el=$('egBody');if(!el||!cfg)return;const act=document.ac
   ${C.err.length?`<div class="egmsg bad">${C.err.map(x=>`<p>⚠ ${esc(x)}</p>`).join('')}</div>`:''}
   ${C.warn.length?`<div class="egmsg">${C.warn.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
   <div class="egres big"><span>${nm(0)}</span><b>${eur(C.sum[0])}</b><span>${nm(1)}</span><b>${eur(C.sum[1])}</b><span>Zusammen</span><b>${eur(C.sum[0]+C.sum[1])}</b></div>
-  <p class="fsub" style="margin:8px 0 0">Gerechnet wie die Elterngeldstelle: Brutto minus 102,50 € Werbungskostenpauschale, Lohnsteuer, Soli, 8 % Kirchensteuer sowie pauschal 9 % Kranken- und Pflege-, 10 % Renten- und 2 % Arbeitslosenversicherung. Ersatzrate 67 %, ab 1.200 € Netto sinkend bis 65 %, unter 1.000 € steigend bis 100 %. Angerechnet werden höchstens 2.770 € Netto, gezahlt werden mindestens 300 € und höchstens 1.800 € Basiselterngeld. Die Steuerwerte kommen aus deinen Eingaben. Die Elterngeldstelle rechnet sie selbst aus der Steuerklasse aus, deshalb kann der Betrag etwas abweichen. In Mutterschutz-Tagen wird angenommen, dass Mutterschaftsgeld und Arbeitgeberzuschuss das Elterngeld ganz aufzehren.</p></div>`;
+  <p class="fsub" style="margin:8px 0 0">Gerechnet wie die Elterngeldstelle: Brutto minus 102,50 € Werbungskostenpauschale, Lohnsteuer und Soli nach dem amtlichen Programmablaufplan 2026 aus Steuerklasse und Faktor, 8 % Kirchensteuer sowie pauschal 9 % Kranken- und Pflege-, 10 % Renten- und 2 % Arbeitslosenversicherung. Ersatzrate 67 %, ab 1.200 € Netto sinkend bis 65 %, unter 1.000 € steigend bis 100 %. Angerechnet werden höchstens 2.770 € Netto, gezahlt werden mindestens 300 € und höchstens 1.800 € Basiselterngeld. Für die Steuerklasse zählt, welche im Bemessungszeitraum überwiegend galt. Ein Wechsel wirkt nur, wenn er früh genug vor Beginn des Bemessungszeitraums erfolgt ist. In Mutterschutz-Tagen wird angenommen, dass Mutterschaftsgeld und Arbeitgeberzuschuss das Elterngeld ganz aufzehren.</p></div>`;
   if(aid){const n=$(aid);if(n){n.focus();try{if(sel!=null&&n.setSelectionRange&&n.type!=='number')n.setSelectionRange(sel,sel)}catch(x){}}}}
 
 function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;const v=JSON.parse(JSON.stringify(cfg));if(db)db.doc('elterngeld/cfg').set(v).catch(()=>{});else try{localStorage.setItem('hh_elterngeld',JSON.stringify(v))}catch(x){}},500)}
